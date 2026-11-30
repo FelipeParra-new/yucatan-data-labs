@@ -98,7 +98,7 @@ cambiar una, se avisa a los tres antes.
 | Entregable | Coordina | Cada quien aporta |
 | --- | --- | --- |
 | Repositorio, README, AI log | Román | su sección del README y sus filas del AI log |
-| Reporte técnico (máx. 6 págs., AI log como apéndice) | Felipe | ~1.5 páginas de su pilar y sus filas de la tabla de complejidad; Gabriel las gráficas |
+| Reporte técnico (máx. 6 págs., AI log como apéndice), en `report/reporte.tex` | Felipe | ~1.5 páginas de su pilar y sus filas de la tabla de complejidad; Gabriel las gráficas. Cada quien llena sus recuadros `\porescribir{Su nombre}` (ver [report/README.md](report/README.md)); solo se tocan los propios |
 | Pitch (máx. 8 slides) | Gabriel | sus slides |
 | Demo en vivo (3 min) | Gabriel (guion) | cada quien corre la consulta de su pilar |
 | Defensa individual (3 min) | cada quien | su pilar, y haber leído el código de los otros dos (el enunciado dice "a module chosen": puede tocar cualquier módulo) |
