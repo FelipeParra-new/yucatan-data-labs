@@ -7,5 +7,5 @@ venv/
 .DS_Store
 
 # Datos y resultados generados
-data/*.txt
+# data/CPdescarga.txt sí se sube (catálogo oficial, ~15 MB)
 benchmark/results/

@@ -12,7 +12,7 @@ Motor de consultas sobre el catálogo de códigos postales de SEPOMEX (`CPdescar
 
 - Python 3.10 o más reciente.
 - `matplotlib`, solo para las gráficas del benchmark.
-- El archivo `CPdescarga.txt` en `data/` (no se sube al repositorio; ver `data/README.md`).
+- El catálogo `data/CPdescarga.txt` ya viene en el repositorio (ver `data/README.md`).
 
 ## Correr las pruebas
 
