@@ -37,7 +37,7 @@ Fuente única de estado para las dos herramientas. Al empezar, lee tu carril; al
 
 ## Reglas de coordinación
 
-1. Cada herramienta edita solo los archivos de sus filas. Si necesita uno ajeno, lo anota en Bloqueos y se detiene. `AI_LOG.md` lo escribe Claude Code con lo que Gabriel confirme; en este tablero, cada quien sus filas.
+1. Cada herramienta edita solo los archivos de sus filas. Si necesita uno ajeno, lo anota en Bloqueos y se detiene. `AI_LOG.md` lo escribe Claude Code con lo que Gabriel confirme; en este tablero, cada quien sus filas, salvo Claude Code al integrar, que actualiza el estado de cualquier fila.
 2. `git add` con rutas explícitas; nunca `git add -A`, `git add .` ni `git commit -a`: el otro carril puede tener trabajo a medias. `CLAUDE.local.md` y `.cursor/` no se suben.
 3. Antes de cada commit, `python -m unittest` completo en verde (incluye la guardia de `core/`). Si falla una prueba del otro carril, no se toca: va a Bloqueos.
 4. Push y pull requests: solo Claude Code o Gabriel. Los commits de Cursor terminan con «(Cursor)».
