@@ -18,7 +18,8 @@ La distancia nunca baja al añadir letras: si el mínimo de una fila ya es > d,
 ninguna palabra de ese subárbol puede quedar a distancia <= d. Se corta la
 rama completa. Con d = 1 o 2 se visita una fracción mínima del trie.
 
-Todo es iterativo (pila propia). Sin sorted(): los resultados se agrupan en
+Todo es iterativo, con una pila explícita (una list usada con append y pop,
+sin recursión). Sin sorted(): los resultados se agrupan en
 cubetas por distancia (0..d) y se concatenan, así salen primero los más
 parecidos y, a igual distancia, en orden alfabético.
 """
@@ -61,6 +62,20 @@ def edit_distance(a, b):
     return previous[m]
 
 
+def _is_int(value):
+    """True solo para enteros de verdad (ni 1.5, ni None, ni "1", ni True)."""
+    return isinstance(value, int) and not isinstance(value, bool)
+
+
+def _bad_arguments(max_dist, k):
+    """Argumentos que no tienen sentido -> la búsqueda regresa [] (no truena)."""
+    if not _is_int(max_dist) or max_dist < 0:
+        return True
+    if k is not None and (not _is_int(k) or k <= 0):
+        return True
+    return False
+
+
 def _flatten(buckets, k):
     """Junta las cubetas (distancia 0, 1, 2, ...) en una lista de (dist, record)."""
     out = []
@@ -78,10 +93,11 @@ def fuzzy_search(trie, query, max_dist, k=None, stats=None):
     """Registros cuyo nombre está a distancia <= max_dist de `query`.
 
     Regresa una lista de pares (distancia, record), del más parecido al menos,
-    y a igual distancia en orden alfabético. k=None -> todos; k <= 0 o
-    max_dist < 0 o trie vacío -> [].
+    y a igual distancia en orden alfabético. k=None -> todos. Regresa [] si
+    el trie está vacío, si k <= 0 o max_dist < 0, o si max_dist o k no son
+    enteros (1.5, None, "1"...).
     """
-    if max_dist < 0 or (k is not None and k <= 0):
+    if _bad_arguments(max_dist, k):
         return []
     q = normalize(query)
     m = len(q)
@@ -145,7 +161,7 @@ def fuzzy_scan(records, query, max_dist, k=None):
     Mismo formato de salida que fuzzy_search, pero a igual distancia los
     registros salen en el orden del archivo, no alfabético.
     """
-    if max_dist < 0 or (k is not None and k <= 0):
+    if _bad_arguments(max_dist, k):
         return []
     q = normalize(query)
     buckets = [None] * (max_dist + 1)

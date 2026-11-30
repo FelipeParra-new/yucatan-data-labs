@@ -80,6 +80,17 @@ class TestFuzzySearch(unittest.TestCase):
         self.assertEqual(fuzzy_search(trie, "centro", 1, k=0), [])
         self.assertEqual(fuzzy_search(trie, "zzzzzzzzzz", 1), [])
 
+    def test_non_integer_arguments_return_empty_instead_of_crashing(self):
+        trie, records = build(["Centro"])
+        for bad in (1.5, None, "1", True, [1]):
+            self.assertEqual(fuzzy_search(trie, "centro", bad), [], repr(bad))
+            self.assertEqual(fuzzy_scan(records, "centro", bad), [], repr(bad))
+        for bad_k in (1.5, "2", True):
+            self.assertEqual(fuzzy_search(trie, "centro", 1, k=bad_k), [], repr(bad_k))
+            self.assertEqual(fuzzy_scan(records, "centro", 1, k=bad_k), [], repr(bad_k))
+        # Con enteros válidos sigue funcionando.
+        self.assertEqual(len(fuzzy_search(trie, "centro", 1, k=1)), 1)
+
     def test_empty_query_matches_only_short_names(self):
         trie, _ = build(["Ab", "Centro"])
         self.assertEqual(found(fuzzy_search(trie, "", 2)), [(2, "Ab")])
