@@ -99,6 +99,11 @@ class TestBfsHops(unittest.TestCase):
         self.assertEqual(self.g.bfs_hops("A", -1), [])
         self.assertEqual(Graph().bfs_hops("A", 1), [])
 
+    def test_non_integer_n(self):
+        for n in (None, 1.5, "2", True):
+            with self.subTest(n=n):
+                self.assertEqual(self.g.bfs_hops("A", n), [])
+
     def test_levels_never_decrease(self):
         levels = [hops for _, hops in self.g.bfs_hops("C", 5)]
         self.assertEqual(levels, sorted(levels))

@@ -192,10 +192,12 @@ class Graph:
     def bfs_hops(self, start, n):
         """[(municipio, saltos)] de todos los nodos a n saltos o menos de
         start, en orden BFS (start va primero, con 0 saltos). [] si start no
-        existe o n < 0.
+        existe, si n no es un entero (None, 1.5, "2", True) o si n < 0.
 
         Cada nodo entra a la cola una sola vez (se marca su nivel al
         encolarlo), así que es O(V + E); los arreglos cuestan O(V)."""
+        if isinstance(n, bool) or not isinstance(n, int):
+            return []           # bool es subclase de int: se descarta aparte
         source = self.index_of(start)
         if source is None or n < 0:
             return []

@@ -7,16 +7,17 @@ Fuente única de estado para las dos herramientas. Al empezar, lee tu carril; al
 - Arista: dos municipios comparten oficina (`c_oficina`) o prefijo de 3 dígitos del CP. Peso = |diferencia de CP mediano| (mediana baja de los CP distintos). Evidencia: `benchmark/explore_edges.py`.
 - Reglas del equipo: `CLAUDE.md`. Claude Code y Cursor lo cargan solos.
 - CC = Claude Code (saldo compartido con claude.ai). CU = Cursor (saldo aparte). Gabriel decide, revisa y escribe con sus palabras.
+- Una sola corrida oficial del benchmark (CC-6), en una sola máquina y con el código congelado; de ahí salen las cifras del reporte y de las slides 4, 5 y 7.
 
 ## Carriles
 
 | Id | Tarea | Archivos | Estado |
 |---|---|---|---|
 | CC-1 | Filas del AI log del arnés y del grafo: proponer el texto; Gabriel confirma la última columna | `AI_LOG.md` | hecho; falta la última columna de la fila de la integración |
-| CC-2 | Mensaje para Román: formato de retorno de `bfs_hops` y `shortest_path` para el Engine, y petición de `HashTable.delete(key)` para el LRU (propuesta: la versión de 0a54f23) | — | redactado; Gabriel lo revisa y lo envía |
-| CU-1 | Revisión cruzada de `core/graph.py` y `benchmark/bench.py` con un modelo que no sea Claude: hallazgos con archivo:línea, sin editar | — | pendiente |
+| CC-2 | Mensaje para Román: formato de retorno de `bfs_hops` y `shortest_path` para el Engine, y petición de `HashTable.delete(key)` para el LRU (propuesta: la versión de 0a54f23) | — | enviado; en espera de Román (formato y `delete`; plazo: martes 1, 20:00) |
+| CU-1 | Revisión cruzada de `core/graph.py` y `benchmark/bench.py` con un modelo que no sea Claude: hallazgos con archivo:línea, sin editar | — | repetir; la primera revisión fue sobre 0a54f23 |
 | CU-2 | Revisar el PR #3 de Felipe: cifras del reporte contra `benchmark/results/felipe.csv`; Gabriel comenta y aprueba | — | pendiente |
-| CC-3 | Corregir lo que Gabriel acepte de CU-1; commit de la guardia `tests/test_core_rules.py` si Gabriel la aprueba (avisar al equipo: corre en el CI); push y PR gabriel → main; merge de main cuando el PR #3 esté unido | `core/graph.py`, `benchmark/bench.py`, sus pruebas, `tests/test_core_rules.py` | en curso: merge con la rama de Cursor hecho (5c707ee); guardia aprobada y en commit aparte; falta CU-1, push y PR |
+| CC-3 | Corregir lo que Gabriel acepte de CU-1; commit de la guardia `tests/test_core_rules.py` si Gabriel la aprueba (avisar al equipo: corre en el CI); push y PR gabriel → main; merge de main cuando el PR #3 esté unido | `core/graph.py`, `benchmark/bench.py`, sus pruebas, `tests/test_core_rules.py` | en curso: merge con la rama de Cursor hecho (5c707ee); guardia aprobada y en commit aparte; PR #4 abierto; `bfs_hops` con `n` no entero → `[]`; falta CU-1 (repetida) y el merge de main tras el PR #3 |
 | CU-3 | `QueryHistory` (dos pilas) y `BatchQueue` (cola, FIFO) con sus pruebas. Gabriel lo escribe con Tab; el Agent, solo las pruebas. Puede importar `LinkedQueue` de `core/graph.py` sin modificarlo | `core/history.py`, `tests/test_history.py` | existe (agente en la nube de Cursor, 0a54f23): cumple el contrato y la guardia; falta CC-4 y que Gabriel lo entienda línea por línea |
 | CC-4 | `/code-review` de `core/history.py` (ya está en la rama); CU corrige | — | pendiente |
 | CU-4 | Gráficas log-log de `bench.csv`, pendiente medida contra la teórica y punto de equilibrio. Pruebas con `skipUnless(matplotlib)`: el CI no instala matplotlib | `benchmark/charts.py`, `tests/test_charts.py` | `charts.py` existe y ya lee `bench.csv` (slide7_queries y slide7_breakeven); faltan la pendiente contra la teórica y `test_charts.py` |
@@ -44,7 +45,7 @@ Fuente única de estado para las dos herramientas. Al empezar, lee tu carril; al
 5. Quien escribe no revisa. Lo de Claude Code lo revisa Cursor con un modelo que no sea Claude; lo de Cursor lo revisa Claude Code con `/code-review`. El revisor reporta, corrige el dueño, decide Gabriel.
 6. `AI_LOG.md`: una fila por pieza, con herramienta y modelo; la última columna la llena Gabriel.
 7. El arranque de `CLAUDE.md` (usuario, PRs, pruebas) se hace solo en la primera sesión del día: el tablero ya trae el estado.
-8. Ningún agente en la nube de Cursor sobre este repositorio.
+8. Cursor solo desde el IDE con esta carpeta abierta: ni agentes en la nube ni el chat del proyecto de Cursor sobre el repositorio.
 9. Si dos herramientas discrepan (criterio, cifras, archivos), las dos se detienen y Gabriel lo decide con Claude en claude.ai.
 
 ## Ahorro de tokens
@@ -64,7 +65,7 @@ Fuente única de estado para las dos herramientas. Al empezar, lee tu carril; al
 
 ## Bloqueos
 
-- `HashTable` no tiene `delete(key)` y `put` agrega en lugar de reemplazar (Román): afecta CU-5. Petición redactada (CC-2).
+- `HashTable` no tiene `delete(key)` y `put` agrega en lugar de reemplazar (Román): afecta CU-5. Petición enviada (CC-2); respuesta a más tardar el martes 1, 20:00.
 - `engine.py` (Román) aún no está en main: afecta CU-7.
 
 ## Bitácora
@@ -72,3 +73,4 @@ Fuente única de estado para las dos herramientas. Al empezar, lee tu carril; al
 Formato: fecha · carril · qué se hizo / qué falta / qué debe saber Gabriel.
 
 - 30 nov · CC-3 · Merge de origin/gabriel (Cursor) con la rama de Claude Code, resuelto según la decisión de Gabriel; 179 pruebas en verde. / Falta: push y PR, CU-1, enviar el mensaje a Román. La guardia entra al CI de todo el equipo: avisar a Román y Felipe. / `history.py` lo escribió el agente de Cursor: hay que poder explicarlo sin ayuda.
+- 30 nov · CC-3 · CU-1 descartada (revisó 0a54f23: `choose_strategy`, `survey`, `Route`, `THEORY`, `linear_prefix` no existen aquí); nada corregido por ella. Arreglado el hueco real: `bfs_hops(start, None)` lanzaba TypeError, ahora `[]` con su prueba. / Falta: repetir CU-1 en el IDE; CU-2 lo hace Gabriel con Cursor. / Regla 8 endurecida: Cursor solo desde el IDE.
