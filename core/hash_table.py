@@ -66,6 +66,29 @@ class HashTable:
                 current = current.next
         return pairs
 
+    def delete(self, key):
+        """Quita la clave y regresa sus valores, o None si no estaba.
+
+        O(1) promedio: solo recorre la cadena de esa casilla. Se guarda el
+        nodo anterior para saltarse al borrado (si es la cabeza de la cadena,
+        la casilla apunta directo al siguiente). No encoge la tabla.
+        """
+        key = str(key)
+        index = self.hash_key(key) % self.capacity
+        previous = None
+        current = self.buckets[index]
+        while current is not None:
+            if current.key == key:
+                if previous is None:
+                    self.buckets[index] = current.next
+                else:
+                    previous.next = current.next
+                self.count -= 1
+                return current.values[:]
+            previous = current
+            current = current.next
+        return None
+
     def size(self):
         return self.count
 
