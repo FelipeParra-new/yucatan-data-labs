@@ -2,7 +2,7 @@
 
 Gabriel modela el grafo, hace el historial y monta el benchmark, que es "el corazón" del
 proyecto. **Empieza por el arnés de medición**, porque Román y Felipe le conectan sus
-consultas. Carga estimada: ~14 puntos (~17 con el LRU).
+consultas. Fecha límite de todo: 3 de diciembre, 23:59 (también es el pitch). Carga estimada: ~14 puntos (~17 con el LRU).
 
 Rama: `gabriel`. Archivos: `core/graph.py`, `core/history.py`, `core/lru.py`,
 `benchmark/bench.py`, `benchmark/charts.py`, `tests/test_graph.py`, `test_history.py`,
@@ -15,7 +15,7 @@ Activity 6 (cola), Activity 7 (pila de historial), `sorting_benchmark.py` y Acti
 **Ojo:** `graph_routes_dijkstra.py` usa `heapq` y `dict`, y la Activity 16 guarda el grafo
 en un `dict`. Hay que cambiarlos por el `MinHeap` de Felipe y la `HashTable` de Román.
 
-## Semana 1
+## Prioridad 1: ya
 
 - [ ] **Definir qué es una arista, con datos reales.**
   - Propuesta: nodos = municipios; arista entre dos municipios si comparten oficina postal
@@ -34,7 +34,7 @@ en un `dict`. Hay que cambiarlos por el `MinHeap` de Felipe y la `HashTable` de 
     `benchmark/charts.py`, como `sorting_benchmark.py`.
   - Mide **por separado la construcción de cada índice y la consulta**.
 
-## Semana 2
+## Prioridad 2
 
 - [ ] **`Graph` sin `dict`** en `core/graph.py`.
   - Cada municipio recibe un índice con la `HashTable` de Román.
@@ -50,7 +50,7 @@ en un `dict`. Hay que cambiarlos por el `MinHeap` de Felipe y la `HashTable` de 
       Dijkstra sin camino y de un nodo a sí mismo; municipio inexistente.
 - [ ] Revisar y unir el PR #1 de Felipe si no se ha hecho.
 
-## Semana 3
+## Prioridad 3
 
 - [ ] **Módulo D** en `core/history.py`:
   - `QueryHistory` con dos pilas (deshacer y rehacer); una consulta nueva vacía la de
@@ -71,7 +71,7 @@ en un `dict`. Hay que cambiarlos por el `MinHeap` de Felipe y la `HashTable` de 
       doble de la Activity 5 y la `HashTable` de Román. Medir la tasa de aciertos con una
       corriente realista: pocas consultas muy repetidas y muchas raras, con semilla fija.
 
-## Semana 4
+## Prioridad 4: para la entrega y el pitch (3 de diciembre)
 
 - [ ] **Coordina:** las 8 slides del pitch y el guion de los 3 minutos de demo.
   - Las suyas: 6 (grafo e historial) y 7 (los números: benchmark y punto de equilibrio).

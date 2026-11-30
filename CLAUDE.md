@@ -101,7 +101,7 @@ cambiar una, se avisa a los tres antes.
 | Reporte técnico (máx. 6 págs., AI log como apéndice) | Felipe | ~1.5 páginas de su pilar y sus filas de la tabla de complejidad; Gabriel las gráficas |
 | Pitch (máx. 8 slides) | Gabriel | sus slides |
 | Demo en vivo (3 min) | Gabriel (guion) | cada quien corre la consulta de su pilar |
-| Defensa individual (3 min) | cada quien | su pilar, y haber leído el código de los otros dos |
+| Defensa individual (3 min) | cada quien | su pilar, y haber leído el código de los otros dos (el enunciado dice "a module chosen": puede tocar cualquier módulo) |
 
 Slides: 1–3 Román (problema, arquitectura, búsqueda) · 4–5 Felipe (BST vs AVL; sorts y
 Top-K) · 6–7 Gabriel (grafo e historial; benchmark y punto de equilibrio) · 8 Felipe
@@ -133,7 +133,18 @@ escribir tres líneas de qué pasó.
 
 ## Calendario
 
-Cuatro semanas. **Compuerta de la semana 1 (la que más importa):** `Record`,
-`load_records`, `HashTable` y `MinHeap` en `main`; sin eso Felipe y Gabriel no pueden
-integrar. Al final de cada semana los tres revisan juntos que `main` corre y las pruebas
-pasan.
+**Fecha límite: 3 de diciembre de 2026, 23:59.** Ese día se entrega todo (repositorio,
+reporte, AI log) y ese mismo día es el pitch, con la ronda sorpresa y la defensa
+individual. No hay semanas: los planes de `docs/plan/` están en orden de prioridad y se
+hacen en ese orden. El equipo decidió mantener el alcance completo del reparto (incluidos
+los boosters); no propongas recortarlo, pero sí avisa si algo bloquea a otro compañero.
+
+Lo primero, porque bloquea a los demás: `Record`, `load_records`, `DynamicArray` y
+`HashTable` de Román en `main` (el `MinHeap` de Felipe ya está en el PR #1). Sin eso
+Gabriel no puede hacer el grafo ni conectar el benchmark.
+
+Antes de la entrega, los tres revisan juntos que `main` corre y que `python -m unittest`
+pasa completo.
+
+Pitch: 5 min de presentación (máx. 8 slides, hablan los tres) + 3 min de demo en vivo +
+4 min de preguntas.

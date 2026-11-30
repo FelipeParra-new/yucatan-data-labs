@@ -2,7 +2,7 @@
 
 Román construye la base que usan los otros dos (carga y almacén) y los índices de
 búsqueda exacta y por texto. **Arranca primero:** `Record`, `load_records` y `HashTable`
-deben estar en `main` al final de la semana 1. Carga estimada: ~15.5 puntos.
+deben estar en `main` cuanto antes. Fecha límite de todo: 3 de diciembre, 23:59 (también es el pitch). Carga estimada: ~15.5 puntos.
 
 Rama: `roman`. Archivos: `core/record.py`, `core/dynamic_array.py`, `core/hash_table.py`,
 `core/trie.py`, `engine.py`, `tests/test_record.py`, `test_dynamic_array.py`,
@@ -11,7 +11,7 @@ Rama: `roman`. Archivos: `core/record.py`, `core/dynamic_array.py`, `core/hash_t
 Reutiliza: el lector y `linear_scan` de la Activity 12; nodos con `next` de las
 Activities 4 y 5.
 
-## Semana 1 (bloquea a los demás)
+## Prioridad 1: ya (bloquea a los demás)
 
 - [ ] **`Record` + `load_records(path, limit)`** en `core/record.py`.
   - Amplía el lector de la Activity 12: `CPdescarga.txt`, codificación latin-1,
@@ -38,7 +38,7 @@ Activities 4 y 5.
   - Para el reporte: longitud máxima y promedio de las cadenas.
 - [ ] Tests: CP existente, inexistente, colisiones forzadas (tabla de tamaño 2), rehash.
 
-## Semana 2
+## Prioridad 2
 
 - [ ] **`Trie`** para autocompletar por colonia en `core/trie.py`.
   - Normaliza a minúsculas sin acentos.
@@ -51,7 +51,7 @@ Activities 4 y 5.
 - [ ] Tests del trie: prefijo vacío, sin resultados, con acentos (`"Mérida"` = `"merida"`).
 - [ ] Revisar y unir el PR #1 de Felipe si no se ha hecho.
 
-## Semana 3
+## Prioridad 3
 
 - [ ] **`Engine`** (fachada) en `engine.py`: construye todos los índices una vez y expone
       `search_cp`, `range_cp`, `autocomplete`, `top_k`, `reachable`, `route`. La demo y el
@@ -66,7 +66,7 @@ Activities 4 y 5.
 - [ ] **Su parte del benchmark** (conecta con el arnés de Gabriel): búsqueda exacta (hash vs
       recorrido lineal) y autocompletar (trie vs recorrer todo comparando el inicio).
 
-## Semana 4
+## Prioridad 4: para la entrega y el pitch (3 de diciembre)
 
 - [ ] **Coordina:** README (instalar, correr, correr tests) y AI log completos.
 - [ ] Su sección del reporte (~1.5 págs.) y sus filas de la tabla de complejidad → a Felipe.
