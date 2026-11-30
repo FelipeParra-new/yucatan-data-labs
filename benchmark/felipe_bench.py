@@ -34,7 +34,8 @@ import tracemalloc
 from benchmark import data_source
 from core.avl import AVLTree
 from core.bst import BinarySearchTree
-from core.sorts import compare_municipality_neighborhood, heap_sort, insertion_sort, merge_sort
+from core.sorts import (compare_first, heap_sort, insertion_sort, merge_sort,
+                        municipality_neighborhood_key, sort_by_municipality_neighborhood)
 from core.top_k import compare_count_then_name, top_k, top_k_by_sorting
 
 SEED = 26
@@ -201,17 +202,22 @@ def bench_sorts(rows, n, repeats, state, add, case="sort"):
     tamaño medido al siguiente el tiempo creció menos que n¹·⁵, no se
     estima (n² inflaría el número). Con el catálogo real el archivo viene
     ordenado por CP, no por municipio, y en los dos casos sale cuadrático.
-    """
-    compare = compare_municipality_neighborhood
 
-    add(case, "merge_sort", n, "sort_s", best_time(lambda: merge_sort(rows, compare), repeats))
-    add(case, "heap_sort", n, "sort_s", best_time(lambda: heap_sort(rows, compare), repeats))
+    Se ordenan pares (clave normalizada, registro), como hace
+    sort_by_municipality_neighborhood. La clave se calcula una vez, fuera de
+    la medición: aquí se mide el algoritmo de ordenamiento, no normalize().
+    """
+    pairs = [(municipality_neighborhood_key(r), r) for r in rows]
+    compare = compare_first
+
+    add(case, "merge_sort", n, "sort_s", best_time(lambda: merge_sort(pairs, compare), repeats))
+    add(case, "heap_sort", n, "sort_s", best_time(lambda: heap_sort(pairs, compare), repeats))
     add(case, "python_sorted", n, "sort_s",
-        best_time(lambda: sorted(rows, key=lambda r: (r.municipality, r.neighborhood)), repeats))
+        best_time(lambda: sorted(pairs, key=lambda p: p[0]), repeats))
 
     ref_n_key, ref_s_key = case + "_insertion_ref_n", case + "_insertion_ref_s"
     if n <= INSERTION_LIMIT:
-        t = best_time(lambda: insertion_sort(rows, compare), repeats if n <= 1_000 else 1)
+        t = best_time(lambda: insertion_sort(pairs, compare), repeats if n <= 1_000 else 1)
         add(case, "insertion_sort", n, "sort_s", t)
         if state.get(ref_n_key, 0) < n:
             if ref_n_key in state and state[ref_s_key] > 0:
@@ -224,10 +230,9 @@ def bench_sorts(rows, n, repeats, state, add, case="sort"):
         ref_n, ref_s = state[ref_n_key], state[ref_s_key]
         add(case, "insertion_sort", n, "sort_s", ref_s * (n / ref_n) ** 2, estimated=True)
 
-    # Verificación contra sorted().
-    expected = [(r.municipality, r.neighborhood) for r in
-                sorted(rows, key=lambda r: (r.municipality, r.neighborhood))]
-    if [(r.municipality, r.neighborhood) for r in merge_sort(rows, compare)] != expected:
+    # Verificación contra sorted() (los dos son estables: mismo orden exacto).
+    expected = [p[1] for p in sorted(pairs, key=lambda p: p[0])]
+    if sort_by_municipality_neighborhood(rows) != expected:
         raise AssertionError("merge_sort no coincide con sorted() en n = %d" % n)
 
 

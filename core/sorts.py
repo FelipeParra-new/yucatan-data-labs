@@ -15,9 +15,18 @@ ordenar por colonia y después por municipio y el resultado queda ordenado
 por (municipio, colonia). Con heap sort eso no funciona: el segundo pase
 revuelve los empates del primero, así que hay que usar una sola función
 que compare las dos claves (compare_municipality_neighborhood).
+
+Acentos y mayúsculas: los comparadores de municipio y colonia comparan el
+texto pasado por normalize() de Román (core/text.py), así que "Ábalos",
+"abalos" y "ABALOS" quedan juntos, en el lugar de la "a". Normalizar
+cuesta ~2.5 µs por texto; dentro del compare se haría en cada una de las
+~n log n comparaciones. Para ordenar muchos registros conviene
+sort_by_municipality_neighborhood, que normaliza una sola vez por registro
+(decorar, ordenar, quitar la decoración).
 """
 
 from core.heap import MinHeap
+from core.text import normalize
 
 
 def default_compare(a, b):
@@ -144,16 +153,60 @@ def compare_by(*key_funcs):
     return compare
 
 
-def compare_municipality_neighborhood(a, b):
-    """Compara por municipio y, si empata, por colonia.
+def municipality_neighborhood_key(record):
+    """Clave normalizada (municipio, colonia): sin acentos, en minúsculas y
+    sin espacios de más. Es lo que comparan los dos ordenamientos de abajo."""
+    return (normalize(record.municipality), normalize(record.neighborhood))
 
-    Supone que Record tiene los atributos municipality y neighborhood.
-    Si Román los nombra distinto, solo se cambian estas dos líneas.
-    Compara el texto tal cual; cuando exista normalize() conviene
-    comparar las versiones normalizadas (sin acentos ni mayúsculas).
+
+def compare_municipality_neighborhood(a, b):
+    """Compara dos Record por municipio y, si empata, por colonia, sin
+    importar acentos ni mayúsculas.
+
+    Normaliza en cada llamada: correcto para cualquier sort, pero lento con
+    muchos registros. Para el catálogo completo usar
+    sort_by_municipality_neighborhood.
     """
-    if a.municipality != b.municipality:
-        return -1 if a.municipality < b.municipality else 1
-    if a.neighborhood != b.neighborhood:
-        return -1 if a.neighborhood < b.neighborhood else 1
+    ka = municipality_neighborhood_key(a)
+    kb = municipality_neighborhood_key(b)
+    if ka < kb:
+        return -1
+    if ka > kb:
+        return 1
     return 0
+
+
+def compare_first(a, b):
+    """Compara pares (clave, valor) solo por la clave; el valor nunca se
+    compara (puede ser un Record, que no se puede comparar con <)."""
+    if a[0] < b[0]:
+        return -1
+    if a[0] > b[0]:
+        return 1
+    return 0
+
+
+def sort_by_municipality_neighborhood(data, sort=None):
+    """Ordena Record por municipio y colonia normalizados, con el sort que
+    se elija (merge_sort por defecto). Regresa una lista nueva.
+
+    Decorar-ordenar-quitar decoración: arma pares (clave normalizada,
+    registro) normalizando n veces en vez de ~n log n, ordena los pares con
+    compare_first y saca los registros. Con merge_sort o insertion_sort el
+    resultado es estable: los empates quedan en el orden del archivo.
+    """
+    if sort is None:
+        sort = merge_sort
+    n = len(data)
+    pairs = [None] * n
+    i = 0
+    while i < n:
+        pairs[i] = (municipality_neighborhood_key(data[i]), data[i])
+        i += 1
+    ordered = sort(pairs, compare_first)
+    out = [None] * n
+    i = 0
+    while i < n:
+        out[i] = ordered[i][1]
+        i += 1
+    return out

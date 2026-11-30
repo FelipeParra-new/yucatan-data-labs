@@ -7,6 +7,8 @@ from core.sorts import (
     heap_sort,
     insertion_sort,
     merge_sort,
+    municipality_neighborhood_key,
+    sort_by_municipality_neighborhood,
 )
 
 SEED = 26
@@ -146,6 +148,54 @@ class TestMultiKey(unittest.TestCase):
         stable = sorted(self.records, key=lambda r: r.municipality)
         self.assertEqual([r.municipality for r in result], [r.municipality for r in stable])
         self.assertNotEqual([r.row for r in result], [r.row for r in stable])
+
+
+class TestNormalizedMultiKey(unittest.TestCase):
+    """El comparador ignora acentos, mayúsculas y espacios de más."""
+
+    def setUp(self):
+        self.records = [
+            FakeRecord("Mérida", "Centro", 0),
+            FakeRecord("Benito Juárez", "Zona Hotelera", 1),
+            FakeRecord("MERIDA", "Alemán", 2),
+            FakeRecord("Álvaro Obregón", "San Ángel", 3),
+            FakeRecord("merida", "  centro  ", 4),
+            FakeRecord("Benito Juarez", "Ampliación", 5),
+            FakeRecord("Acanceh", "Centro", 6),
+        ]
+
+    def test_accents_and_case_compare_equal(self):
+        a = FakeRecord("Mérida", "Centro", 0)
+        b = FakeRecord("MERIDA", "  centro ", 1)
+        self.assertEqual(compare_municipality_neighborhood(a, b), 0)
+
+    def test_accented_initial_sorts_with_plain_letter(self):
+        # Sin normalizar, "Álvaro" quedaría después de "Benito" (Á > B en Unicode).
+        result = merge_sort(self.records, compare_municipality_neighborhood)
+        self.assertEqual([r.row for r in result], [6, 3, 5, 1, 2, 0, 4])
+
+    def test_all_sorts_agree_on_normalized_keys(self):
+        expected = [municipality_neighborhood_key(r) for r in
+                    merge_sort(self.records, compare_municipality_neighborhood)]
+        for sort in ALL_SORTS:
+            with self.subTest(sort=sort.__name__):
+                result = sort(self.records, compare_municipality_neighborhood)
+                self.assertEqual([municipality_neighborhood_key(r) for r in result], expected)
+
+    def test_decorated_sort_matches_compare_version(self):
+        for sort in STABLE_SORTS:
+            with self.subTest(sort=sort.__name__):
+                self.assertEqual(
+                    [r.row for r in sort_by_municipality_neighborhood(self.records, sort)],
+                    [r.row for r in sort(self.records, compare_municipality_neighborhood)])
+
+    def test_decorated_sort_is_stable_and_default_is_merge(self):
+        # "Mérida/Centro" (fila 0) y "merida/  centro  " (fila 4) empatan: queda primero la 0.
+        rows = [r.row for r in sort_by_municipality_neighborhood(self.records)]
+        self.assertLess(rows.index(0), rows.index(4))
+
+    def test_decorated_sort_empty(self):
+        self.assertEqual(sort_by_municipality_neighborhood([]), [])
 
 
 if __name__ == "__main__":
