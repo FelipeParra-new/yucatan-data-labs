@@ -48,6 +48,40 @@ Reglas para las estructuras:
 
 Pruebas: `tests/test_heap.py`, `test_bst.py`, `test_avl.py`, `test_sorts.py`, `test_top_k.py`.
 
+## Pilar de Gabriel: grafo, historial y benchmark
+
+La clave de cada nodo es `municipio, estado`. En el catálogo hay 2,337 nombres para 2,478 municipios (Benito Juárez no es uno solo).
+
+Qué es una arista, medido sobre `CPdescarga.txt` (159,527 filas):
+
+- 1,199 oficinas; **559** atienden a más de un municipio.
+- Eso cubre 2,102 municipios. El plan B (prefijo de 3 dígitos) no hizo falta: el umbral para cambiar de plan es 30 oficinas compartidas (`MIN_SHARED_OFFICES`).
+- Peso = diferencia absoluta entre los CP medianos. Es un supuesto de zona de reparto, no kilómetros. La mediana es el elemento en la posición `(n - 1) // 2` para que el peso quede entero.
+- El grafo construido queda en **2,478 nodos, 9,082 aristas y 376 municipios aislados**.
+
+| Archivo | Qué tiene | Complejidad |
+| --- | --- | --- |
+| `core/graph.py` | `add_edge`, `bfs_hops(start, n)`, `shortest_path(start, end)`, `build_from_records` | BFS O(V+E); Dijkstra O((V+E) log V) con el `MinHeap` |
+| `core/history.py` | `QueryHistory.run/undo/redo`, `BatchQueue.enqueue/process_all` | O(1) por operación de pila; el lote es O(m) más el costo de cada consulta |
+| `core/lru.py` | caché LRU (lista doble + `HashTable`). `HashTable.delete` se agregó para poder desalojar | get/put O(1) esperado |
+| `benchmark/bench.py` | hash, trie, AVL, Top-K, grafo y LRU contra fuerza bruta; punto de equilibrio | — |
+| `benchmark/charts.py` | gráficas log-log de la slide 7 | — |
+| `benchmark/demo.py` | las consultas de los 3 minutos | — |
+
+```
+python scripts/count_offices.py
+python -m benchmark.bench --quick
+python -m benchmark.bench
+python -m benchmark.charts
+python -m benchmark.demo
+```
+
+`bfs_hops` regresa `[]` si el municipio no existe. `shortest_path` regresa `None` si no hay camino, y una `Route(nodes, distance)` si sí hay. De un nodo a sí mismo la distancia es 0. `undo` con la pila vacía y `process_all` de un lote vacío no truenan.
+
+Pruebas: `tests/test_graph.py`, `test_history.py`, `test_lru.py`, `test_bench.py`.
+
+El punto de equilibrio (consultas para pagar la construcción del índice) y las gráficas están en `docs/report/gabriel.md`. Las 8 slides y el guion están en `docs/pitch/`.
+
 ## AI log
 
 Ver `AI_LOG.md`. Cada quien anota dónde y cómo usó IA mientras trabaja.
