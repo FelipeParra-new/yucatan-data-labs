@@ -27,7 +27,6 @@ import csv
 import gc
 import os
 import random
-import statistics
 import sys
 import time
 import tracemalloc
@@ -53,10 +52,12 @@ FIELDS = ("case", "structure", "n", "metric", "value", "estimated", "source")
 # ----------------------------------------------------------------------
 # Utilidades de medición
 # ----------------------------------------------------------------------
-def median_time(fn, repeats):
-    """Mediana de repeats corridas, con el recolector de basura apagado
+def best_time(fn, repeats):
+    """Mejor (mínimo) de repeats corridas, con el recolector de basura apagado
     mientras se mide (como hace timeit): con 145,000 objetos vivos, una
-    pasada del recolector a media medición mete saltos de hasta 3×."""
+    pasada del recolector a media medición mete saltos de hasta 3×.
+    Se toma el mínimo y no la mediana, como recomienda timeit: el ruido
+    (otros programas, OneDrive, antivirus) solo puede sumar tiempo."""
     times = []
     for _ in range(repeats):
         gc.collect()
@@ -67,7 +68,7 @@ def median_time(fn, repeats):
             times.append(time.perf_counter() - start)
         finally:
             gc.enable()
-    return statistics.median(times)
+    return min(times)
 
 
 def peak_memory(fn):
@@ -144,8 +145,8 @@ def bench_range(rows, n, repeats, ranges, state, add):
 
     # AVL: siempre se mide.
     avl = build_tree(AVLTree, rows)
-    add("range", "AVL", n, "build_s", median_time(lambda: build_tree(AVLTree, rows), repeats))
-    add("range", "AVL", n, "query_s", median_time(lambda: run_queries(avl), repeats) / q)
+    add("range", "AVL", n, "build_s", best_time(lambda: build_tree(AVLTree, rows), repeats))
+    add("range", "AVL", n, "query_s", best_time(lambda: run_queries(avl), repeats) / q)
     add("range", "AVL", n, "height", avl.height())
     add("range", "AVL", n, "comparisons", avl.comparisons)
     add("range", "AVL", n, "rotations", avl.rotation_count())
@@ -157,9 +158,9 @@ def bench_range(rows, n, repeats, ranges, state, add):
     ascending = is_ascending(rows)
     if not ascending or comparisons <= BST_COMPARISONS_LIMIT:
         build_repeats = repeats if comparisons <= 5_000_000 else 1
-        build_s = median_time(lambda: build_tree(BinarySearchTree, rows), build_repeats)
+        build_s = best_time(lambda: build_tree(BinarySearchTree, rows), build_repeats)
         bst = build_tree(BinarySearchTree, rows)
-        query_s = median_time(lambda: run_queries(bst), repeats) / q
+        query_s = best_time(lambda: run_queries(bst), repeats) / q
         add("range", "BST", n, "build_s", build_s)
         add("range", "BST", n, "query_s", query_s)
         add("range", "BST", n, "height", bst.height())
@@ -183,7 +184,7 @@ def bench_range(rows, n, repeats, ranges, state, add):
         add("range", "BST", n, "comparisons", comparisons, estimated=True)
         add("range", "BST", n, "distinct_keys", distinct)
 
-    add("range", "linear", n, "query_s", median_time(run_linear, repeats) / q)
+    add("range", "linear", n, "query_s", best_time(run_linear, repeats) / q)
 
     # Verificación: el AVL da lo mismo que la fuerza bruta.
     low, high = ranges[0]
@@ -194,27 +195,32 @@ def bench_range(rows, n, repeats, ranges, state, add):
 def bench_sorts(rows, n, repeats, state, add, case="sort"):
     """case = "sort" (orden del archivo) o "sort_shuffled" (revuelto con SEED).
 
-    En el orden del archivo los municipios ya vienen casi agrupados, así
-    que insertion sort se acerca a O(n); revuelto se ve su O(n²) real.
+    Insertion sort es adaptativo: si la entrada ya viene casi ordenada por
+    la clave se acerca a O(n). Por eso arriba de INSERTION_LIMIT solo se
+    estima con n² cuando lo medido creció de verdad como n²: si de un
+    tamaño medido al siguiente el tiempo creció menos que n¹·⁵, no se
+    estima (n² inflaría el número). Con el catálogo real el archivo viene
+    ordenado por CP, no por municipio, y en los dos casos sale cuadrático.
     """
     compare = compare_municipality_neighborhood
 
-    add(case, "merge_sort", n, "sort_s", median_time(lambda: merge_sort(rows, compare), repeats))
-    add(case, "heap_sort", n, "sort_s", median_time(lambda: heap_sort(rows, compare), repeats))
+    add(case, "merge_sort", n, "sort_s", best_time(lambda: merge_sort(rows, compare), repeats))
+    add(case, "heap_sort", n, "sort_s", best_time(lambda: heap_sort(rows, compare), repeats))
     add(case, "python_sorted", n, "sort_s",
-        median_time(lambda: sorted(rows, key=lambda r: (r.municipality, r.neighborhood)), repeats))
+        best_time(lambda: sorted(rows, key=lambda r: (r.municipality, r.neighborhood)), repeats))
 
     ref_n_key, ref_s_key = case + "_insertion_ref_n", case + "_insertion_ref_s"
     if n <= INSERTION_LIMIT:
-        t = median_time(lambda: insertion_sort(rows, compare), repeats if n <= 1_000 else 1)
+        t = best_time(lambda: insertion_sort(rows, compare), repeats if n <= 1_000 else 1)
         add(case, "insertion_sort", n, "sort_s", t)
         if state.get(ref_n_key, 0) < n:
+            if ref_n_key in state and state[ref_s_key] > 0:
+                growth = t / state[ref_s_key]
+                size_ratio = n / state[ref_n_key]
+                state[case + "_insertion_quadratic"] = growth >= size_ratio ** 1.5
             state[ref_n_key] = n
             state[ref_s_key] = t
-    elif case == "sort_shuffled" and ref_n_key in state:
-        # Solo se estima con n² en datos revueltos. En el orden del archivo
-        # insertion sort es casi lineal (los municipios ya vienen agrupados)
-        # y n² inflaría el número; ahí se deja sin estimar.
+    elif state.get(case + "_insertion_quadratic"):
         ref_n, ref_s = state[ref_n_key], state[ref_s_key]
         add(case, "insertion_sort", n, "sort_s", ref_s * (n / ref_n) ** 2, estimated=True)
 
@@ -229,22 +235,26 @@ def bench_top_k(rows, n, repeats, rng, add):
     # Métrica del proyecto: los K municipios con más colonias. El conteo
     # se hace con dict solo para preparar los datos; cuando exista la
     # HashTable de Román, se arma con HashTable.items().
+    # La clave es "municipio, estado": en el catálogo real hay nombres
+    # repetidos en varios estados (2,337 nombres para 2,478 municipios,
+    # p. ej. Benito Juárez); contar solo por nombre los mezclaría.
     counts = {}
     for r in rows:
-        counts[r.municipality] = counts.get(r.municipality, 0) + 1
+        key = "%s, %s" % (r.municipality, r.state)
+        counts[key] = counts.get(key, 0) + 1
     pairs = [(c, m) for m, c in counts.items()]
     m = len(pairs)
     add("top_k_municipalities", "heap", m, "topk_s",
-        median_time(lambda: top_k(pairs, K, compare_count_then_name), repeats))
+        best_time(lambda: top_k(pairs, K, compare_count_then_name), repeats))
     add("top_k_municipalities", "sort_all", m, "topk_s",
-        median_time(lambda: top_k_by_sorting(pairs, K, compare_count_then_name), repeats))
+        best_time(lambda: top_k_by_sorting(pairs, K, compare_count_then_name), repeats))
 
     # Escalamiento: Top-K sobre n pares, para ver O(n log K) vs O(n log n).
     scaled = [(rng.randint(1, 1000), "item%06d" % i) for i in range(n)]
     add("top_k_scaling", "heap", n, "topk_s",
-        median_time(lambda: top_k(scaled, K, compare_count_then_name), repeats))
+        best_time(lambda: top_k(scaled, K, compare_count_then_name), repeats))
     add("top_k_scaling", "sort_all", n, "topk_s",
-        median_time(lambda: top_k_by_sorting(scaled, K, compare_count_then_name), repeats))
+        best_time(lambda: top_k_by_sorting(scaled, K, compare_count_then_name), repeats))
 
 
 # ----------------------------------------------------------------------

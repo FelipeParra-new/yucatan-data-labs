@@ -113,7 +113,7 @@ def plot_series(ax, pts, key, scale=1.0, label_end=True, label_dy=0):
 def footer(fig, rows):
     source = rows[0]["source"] if rows else ""
     fig.text(0.01, 0.01,
-             "Fuente de datos: %s · mediana de 5 repeticiones · línea punteada y marcador hueco = estimado"
+             "Fuente de datos: %s · mejor de 5 repeticiones · línea punteada y marcador hueco = estimado"
              % source, fontsize=7.5, color=TEXT_2)
 
 
