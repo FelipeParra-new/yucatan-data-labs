@@ -1,7 +1,7 @@
 # Plan de Felipe: orden, rangos y ranking
 
 Felipe se encarga de todo lo que ordena o compara por orden: el BST de rangos, el AVL,
-los tres sorts y el heap. Carga estimada: ~15 puntos.
+los tres sorts y el heap. Fecha límite de todo: 3 de diciembre, 23:59 (también es el pitch). Carga estimada: ~15 puntos.
 
 Rama: `felipe`. Archivos: `core/heap.py`, `core/bst.py`, `core/avl.py`, `core/sorts.py`,
 `core/top_k.py` y sus tests.
