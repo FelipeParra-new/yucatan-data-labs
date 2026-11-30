@@ -43,6 +43,28 @@ class HashTable:
             current = current.next
         return []
 
+    def delete(self, key):
+        """Quita la clave y regresa sus valores, o None si no estaba.
+
+        Lo necesita el LRU: al desalojar hay que sacar la clave de la tabla,
+        no solo de la lista doble. No encoge la tabla.
+        """
+        key = str(key)
+        index = self.hash_key(key) % self.capacity
+        previous = None
+        current = self.buckets[index]
+        while current is not None:
+            if current.key == key:
+                if previous is None:
+                    self.buckets[index] = current.next
+                else:
+                    previous.next = current.next
+                self.count -= 1
+                return current.values[:]
+            previous = current
+            current = current.next
+        return None
+
     def rehash(self):
         new_capacity = self.capacity * 2
         new_buckets = [None] * new_capacity
