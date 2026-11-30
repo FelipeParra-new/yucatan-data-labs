@@ -24,13 +24,13 @@ Rama: `felipe`. Archivos: `core/heap.py`, `core/bst.py`, `core/avl.py`, `core/so
 - [ ] Cuando Román suba `Record`, `DynamicArray` y `HashTable`: probar los sorts y
       `compare_municipality_neighborhood` con registros reales, y armar los conteos del
       Top-K con `HashTable.items()`.
-- [ ] **Su parte del benchmark** (conecta con el arnés de Gabriel):
-  - Rango: BST y AVL contra filtro lineal. Con CP en el orden del archivo el BST degenera;
-    medir hasta donde sea razonable y estimar el resto con `comparisons`
-    (≈ n(n−1)/2; con ~32,000 CP serían unos 500 millones).
-  - Experimento AVL vs BST: altura, tiempo de construcción y tiempo de `range_query`.
-  - Top-K: heap contra ordenar todo.
-  - Sorts: insertion sort solo hasta 10,000; arriba se estima.
+- [x] **Su parte del benchmark**: `benchmark/felipe_bench.py` (rangos BST/AVL vs filtro
+      lineal, sorts en orden del archivo y revueltos, Top-K) y `benchmark/felipe_charts.py`
+      (gráficas de las slides 4 y 5). Escribe `benchmark/results/felipe.csv` en formato
+      largo; `run()` se puede llamar desde el arnés de Gabriel.
+- [ ] Volver a correrlo con `data/CPdescarga.txt` real (hoy usa datos sintéticos con la
+      misma forma) y, cuando exista `core/record.py`, borrar `benchmark/data_source.py`.
+- [ ] Pasarle a Gabriel el CSV y las gráficas cuando su arnés esté listo.
 - [ ] **Coordina el reporte técnico** (máx. 6 págs.): escribe ~1.5 págs. de su pilar, une
       las secciones de Román y Gabriel, arma la tabla de complejidad y cuida el límite.
   - Incluir: merge sort es estable y heap sort no, y qué cambia al ordenar por dos claves
