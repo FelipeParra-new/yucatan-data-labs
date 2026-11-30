@@ -29,7 +29,7 @@ defiende solo en la defensa individual, así que **tiene que entender cada líne
 
 ## Primera vez
 
-1. Copiar `CPdescarga.txt` en `data/` (no se sube a GitHub; está en `.gitignore`).
+1. `data/CPdescarga.txt` ya viene en el repositorio: no hay que descargarlo. Lee `data/README.md` (ojo con los municipios de nombre repetido).
 2. Crear su rama desde `main`: `git checkout -b roman` o `git checkout -b gabriel`.
 3. Revisar el pull request #1 de Felipe (heap, BST, AVL, sorts, Top-K): leerlo,
    comentar dudas y unirlo a `main` si `python -m unittest` pasa. Gabriel lo necesita

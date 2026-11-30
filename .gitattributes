@@ -1,0 +1,2 @@
+# El catálogo se guarda byte por byte (latin-1, finales de línea originales)
+data/*.txt -text
