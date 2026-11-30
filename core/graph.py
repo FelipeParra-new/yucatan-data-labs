@@ -122,6 +122,12 @@ class Graph:
         return found[0] if found else None
 
     def name_of(self, index):
+        """Nombre del nodo, o None si index no es un índice válido (no
+        entero, bool, negativo o fuera de rango: -1 no debe dar el último)."""
+        if isinstance(index, bool) or not isinstance(index, int):
+            return None
+        if index < 0 or index >= len(self._names):
+            return None
         return self._names[index]
 
     def add_node(self, name):

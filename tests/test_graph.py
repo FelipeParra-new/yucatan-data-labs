@@ -79,6 +79,12 @@ class TestBfsHops(unittest.TestCase):
     def setUp(self):
         self.g = small_graph()
 
+    def test_name_of(self):
+        self.assertEqual(self.g.name_of(0), "A")
+        for index in (-1, self.g.node_count(), None, True, 1.0):
+            with self.subTest(index=index):
+                self.assertIsNone(self.g.name_of(index))
+
     def test_zero_hops_is_only_start(self):
         self.assertEqual(self.g.bfs_hops("A", 0), [("A", 0)])
 

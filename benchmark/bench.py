@@ -125,6 +125,12 @@ def linear_autocomplete(pairs, prefix, k):
 
 
 def make_prefixes(rows, count, rng):
+    """count prefijos de PREFIX_LENGTH caracteres, sacados de colonias al
+    azar. [] si ninguna colonia llega a PREFIX_LENGTH: sin esa revisión el
+    while no terminaría. La revisión no consume números de rng, así que con
+    SEED salen los mismos prefijos de siempre."""
+    if not any(len(normalize(r.neighborhood)) >= PREFIX_LENGTH for r in rows):
+        return []
     out = []
     while len(out) < count:
         name = normalize(rows[rng.randrange(len(rows))].neighborhood)
@@ -219,7 +225,12 @@ def run(sizes=SIZES, repeats=REPEATS, records=None, source=None, log=print):
         rng = random.Random(SEED)    # mismas consultas en cada corrida
         log("n = %s: búsqueda exacta y autocompletar ..." % format(n, ","))
         bench_exact(rows, n, repeats, make_exact_queries(rows, QUERIES, rng), add)
-        bench_autocomplete(rows, n, repeats, make_prefixes(rows, QUERIES, rng), add)
+        prefixes = make_prefixes(rows, QUERIES, rng)
+        if prefixes:
+            bench_autocomplete(rows, n, repeats, prefixes, add)
+        else:       # sin prefijos, query_s dividiría entre 0
+            log("Ojo: n = %s: ninguna colonia tiene %d caracteres; se omite autocompletar"
+                % (format(n, ","), PREFIX_LENGTH))
     return results
 
 
@@ -261,9 +272,11 @@ def print_summary(results, notes, log=print):
             row = cell.get((case, structure, n, metric))
             return None if row is None else row["value"]
         estimated = cell[(case, structure, n, "break_even_queries")]["estimated"]
-        log("%-14s %-10s %9s %11.3f ms %11.4f ms %9.1f× %13s cons.%s" % (
+        speedup = get("speedup")    # None si query_s del índice fue 0 (ver break_even)
+        log("%-14s %-10s %9s %11.3f ms %11.4f ms %10s %13s cons.%s" % (
             case, structure, format(n, ","), get("build_s") * 1000, get("query_s") * 1000,
-            get("speedup"), format(int(round(get("break_even_queries"))), ","),
+            "—" if speedup is None else "%.1f×" % speedup,
+            format(int(round(get("break_even_queries"))), ","),
             " (est.)" if estimated else ""))
     for note in notes:
         log("Ojo: " + note)

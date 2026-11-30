@@ -6,7 +6,7 @@ import unittest
 
 from benchmark import data_source
 from benchmark.bench import (FIELDS, SEED, break_even, linear_autocomplete, linear_exact,
-                             make_prefixes, normalized_pairs, run, run_all)
+                             make_prefixes, normalized_pairs, print_summary, run, run_all)
 from core.trie import Trie
 
 
@@ -90,6 +90,44 @@ class TestRunSmall(unittest.TestCase):
         cases = {r["case"] for r in results}
         self.assertTrue({"exact", "autocomplete", "range", "sort"} <= cases)
         self.assertTrue(any(r["metric"] == "break_even_queries" for r in results))
+
+    def test_short_names_skip_autocomplete(self):
+        records = data_source.synthetic(total_rows=200, seed=SEED)
+        for r in records:
+            r.neighborhood = "ab"
+        self.assertEqual(make_prefixes(records, 5, random.Random(SEED)), [])
+        lines = []
+        results = run(sizes=(200,), repeats=1, records=records, source="test", log=lines.append)
+        cases = {r["case"] for r in results}
+        self.assertIn("exact", cases)
+        self.assertNotIn("autocomplete", cases)
+        self.assertTrue(any("se omite autocompletar" in line for line in lines))
+
+
+class TestPrintSummary(unittest.TestCase):
+    def test_zero_query_time_prints_dash(self):
+        measured = [
+            row("exact", "HashTable", 100, "build_s", 2.0),
+            row("exact", "HashTable", 100, "query_s", 0.0),
+            row("exact", "linear", 100, "query_s", 4.0),
+        ]
+        extra, notes = break_even(measured)
+        lines = []
+        print_summary(measured + extra, notes, log=lines.append)
+        line = [l for l in lines if l.startswith("exact")][0]
+        self.assertIn("—", line)
+        self.assertIn("0", line)
+
+    def test_normal_row_prints_speedup(self):
+        measured = [
+            row("exact", "HashTable", 100, "build_s", 2.0),
+            row("exact", "HashTable", 100, "query_s", 0.5),
+            row("exact", "linear", 100, "query_s", 4.5),
+        ]
+        extra, notes = break_even(measured)
+        lines = []
+        print_summary(measured + extra, notes, log=lines.append)
+        self.assertTrue(any("9.0×" in l for l in lines))
 
 
 if __name__ == "__main__":
