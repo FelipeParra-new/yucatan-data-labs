@@ -5,6 +5,7 @@ import random
 import unittest
 
 from benchmark import data_source
+from benchmark import lru_bench
 from benchmark.bench import (FIELDS, SEED, break_even, linear_autocomplete, linear_exact,
                              make_prefixes, normalized_pairs, print_summary, run, run_all)
 from core.trie import Trie
@@ -90,6 +91,28 @@ class TestRunSmall(unittest.TestCase):
         cases = {r["case"] for r in results}
         self.assertTrue({"exact", "autocomplete", "range", "sort"} <= cases)
         self.assertTrue(any(r["metric"] == "break_even_queries" for r in results))
+
+    def test_run_all_adds_lru_rows(self):
+        records = data_source.synthetic(total_rows=300, seed=SEED)
+        quiet = lambda *_: None
+        _, with_lru, _ = run_all(sizes=(300,), repeats=1, records=records, source="test",
+                                 with_felipe=False, log=quiet)
+        _, without, _ = run_all(sizes=(300,), repeats=1, records=records, source="test",
+                                with_felipe=False, with_lru=False, log=quiet)
+        lru_rows = [r for r in with_lru if r["metric"] == "hit_rate"]
+        # Las filas del LRU son las de lru_bench.run, sin cambios, con los FIELDS.
+        self.assertEqual(lru_rows, lru_bench.run(sizes=(300,), records=records,
+                                                 source="test", log=quiet))
+        self.assertTrue(lru_rows)
+        self.assertTrue(all(tuple(r) == FIELDS for r in lru_rows))
+        self.assertTrue(all(r["structure"].startswith("lru_") for r in lru_rows))
+        # Lo que el arnés ya medía no cambia: mismas filas medidas. speedup y
+        # break_even_queries dependen de los tiempos de cada corrida y se dejan fuera.
+        derived = ("hit_rate", "speedup", "break_even_queries")
+        key = lambda r: (r["case"], r["structure"], r["n"], r["metric"])
+        measured = lambda rows: [key(r) for r in rows if r["metric"] not in derived]
+        self.assertEqual(measured(with_lru), measured(without))
+        self.assertFalse(any(r["metric"] == "hit_rate" for r in without))
 
     def test_short_names_skip_autocomplete(self):
         records = data_source.synthetic(total_rows=200, seed=SEED)

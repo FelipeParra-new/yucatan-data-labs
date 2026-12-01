@@ -3,7 +3,7 @@
     add_node(name)              O(1) promedio (HashTable)
     add_edge(a, b, weight)      O(grado(a)) para no repetir la arista
     bfs_hops(start, n)          O(V + E)
-    shortest_path(start, end)   O((V + E) log E) con el MinHeap de Felipe
+    shortest_path(start, end)   O((V + E) log V) con el MinHeap de Felipe
 
 Nodo = municipio, con nombre "municipio, estado" (hay municipios con el mismo
 nombre en varios estados). La búsqueda pasa por normalize(): "merida, yucatan"
@@ -234,7 +234,9 @@ class Graph:
 
         El MinHeap no tiene decrease-key: cuando se mejora una distancia se
         mete otra entrada y la vieja se descarta al salir (si su distancia
-        ya es mayor que la conocida). El heap llega a tener O(E) entradas."""
+        ya es mayor que la conocida). El heap llega a tener O(E) entradas,
+        así que cada push y pop cuesta O(log E). Como E ≤ V², log E ≤ 2 log V:
+        O((V + E) log E) = O((V + E) log V), la cota del reporte."""
         source = self.index_of(start)
         target = self.index_of(end)
         if source is None or target is None:
