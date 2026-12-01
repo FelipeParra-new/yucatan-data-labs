@@ -50,7 +50,8 @@ El motor carga el Catálogo Nacional de Códigos Postales de Correos de México
 (159{,}527 asentamientos, 31{,}860 CP distintos, 2{,}478 municipios) y responde
 cada tipo de consulta con una estructura propia. Ninguna estructura usa
 \texttt{dict}, \texttt{set}, \texttt{heapq}, \texttt{bisect} ni \texttt{sorted()};
-la biblioteca estándar aparece solo como línea base en el benchmark. Los CP se
+la biblioteca estándar aparece solo como línea base en el benchmark o para
+preparar datos fuera de la medición. Los CP se
 guardan como texto de 5 dígitos para no perder el cero inicial
 (\texttt{"06700"}), y los nombres se comparan con un único \texttt{normalize()}
 (sin acentos, minúsculas, sin espacios de más).
