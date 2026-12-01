@@ -18,8 +18,10 @@ inválidos regresa [] o None; nunca truena.
 Índices extra (ronda sorpresa: consulta por ciudad, estado, tipo de
 asentamiento): una línea,
 
-    engine.add_index("zone", lambda r: r.zone)
-    engine.by_index("zone", "Urbano")
+    engine.add_index("zone", lambda r: r.zone)   # "zone" no viene de fábrica
+    engine.by_index("zone", "Urbano")            # solo funciona después de add_index
+
+De fábrica ya existen "city", "state" y "settlement_type".
 """
 
 from core.avl import AVLTree
@@ -35,6 +37,14 @@ from core.trie import Trie
 def _is_int(value):
     """bool es subclase de int: True/False no cuentan como números."""
     return isinstance(value, int) and not isinstance(value, bool)
+
+
+# (nombre, mínimo de argumentos, máximo) de lo que execute acepta.
+QUERIES = (
+    ("search_cp", 1, 1), ("range_cp", 2, 2), ("autocomplete", 1, 2),
+    ("fuzzy", 1, 3), ("top_k", 1, 1), ("reachable", 2, 2),
+    ("route", 2, 2), ("by_index", 2, 2),
+)
 
 
 class SecondaryIndex:
@@ -188,11 +198,11 @@ class Engine:
         if not isinstance(query, (tuple, list)) or len(query) == 0:
             return None
         name = query[0]
-        if name not in ("search_cp", "range_cp", "autocomplete", "fuzzy", "top_k",
-                        "reachable", "route", "by_index"):
-            return None
-        method = getattr(self, name)
-        try:
-            return method(*query[1:])
-        except TypeError:       # número de argumentos equivocado
-            return None
+        n_args = len(query) - 1
+        for allowed, low, high in QUERIES:
+            if name == allowed:
+                if n_args < low or n_args > high:
+                    return None     # número de argumentos equivocado
+                # Sin try/except: un TypeError real dentro del método debe verse.
+                return getattr(self, name)(*query[1:])
+        return None

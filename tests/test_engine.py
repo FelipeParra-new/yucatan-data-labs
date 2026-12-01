@@ -131,6 +131,12 @@ class TestEngine(unittest.TestCase):
         self.assertEqual(len(snapshot.result), 2)
         self.assertEqual(self.engine.execute(("top_k", 1)), [(4, "Mérida, Yucatán")])
 
+    def test_execute_does_not_hide_real_type_errors(self):
+        engine = Engine(small_records(), with_graph=False)
+        engine.search_cp = lambda cp: 1 + "x"      # error real dentro del método
+        with self.assertRaises(TypeError):
+            engine.execute(("search_cp", "97000"))
+
     def test_execute_bad_queries_return_none(self):
         for bad in (None, (), [], "search_cp", ("borrar_todo",), ("search_cp",),
                     ("search_cp", "1", "2"), 5):
