@@ -88,10 +88,28 @@ solo comparador y no en pases sucesivos (verificado en
 \texttt{tests/test\_sorts.py}).
 
 \subsection{Grafo e historial (Gabriel)}
-\porescribir{Gabriel}{Qué es un nodo y qué es una arista, y por qué (oficina
-postal compartida o plan B por prefijo de CP); el peso y su supuesto; lista de
-adyacencia sin dict; BFS por niveles con cola propia; Dijkstra con el MinHeap.
-QueryHistory con dos pilas y BatchQueue. Unos 2 párrafos.}
+El nodo es el municipio escrito «municipio, estado», porque el mismo nombre
+aparece en varios estados. Dos nodos se unen si comparten oficina postal
+(\texttt{c\_oficina}) o el prefijo de tres dígitos del CP: las dos reglas
+valen por igual. El peso es el valor absoluto de la diferencia entre sus CP
+medianos, y el mediano es la mediana baja de los CP distintos del municipio.
+El supuesto es que códigos cercanos corresponden a lugares cercanos. No es
+una distancia en kilómetros: entre estados deja de servir, porque las dos
+primeras cifras del CP dependen del estado.
+
+La lista de adyacencia no usa \texttt{dict}. Un \texttt{DynamicArray} guarda
+un objeto por nodo y ese objeto encabeza la lista enlazada de aristas; el
+nombre normalizado se traduce a índice con la \texttt{HashTable}. El BFS
+avanza por niveles con una cola propia, en $O(V+E)$. Dijkstra usa el
+\texttt{MinHeap} sin \texttt{decrease-key}: cada mejora inserta otra entrada
+y la vieja se descarta al salir, así que el heap llega a $O(E)$ entradas.
+Como $\log E \le 2\log V$, el costo es $O((V+E)\log V)$.
+
+\texttt{QueryHistory} guarda lo hecho y lo deshecho en dos pilas.
+\texttt{run} cuesta $O(1)$ además de la consulta, y una consulta nueva vacía
+la pila de rehacer. \texttt{BatchQueue} procesa en FIFO: si una consulta
+falla, su lugar queda en \texttt{None}, el mensaje se conserva y el resto
+del lote sigue.
 
 % ====================================================================
 \section{Complejidad teórica}
@@ -116,8 +134,8 @@ Insertion sort & ordenar & $O(n^2)$; $O(n)$ si ya viene ordenado & $O(1)$ extra 
 Merge sort & ordenar & $O(n\log n)$ & $O(n)$ extra \\
 Heap sort & ordenar & $O(n\log n)$ & $O(n)$ (el heap) \\
 Top-K con heap & los $K$ mayores & $O(n\log K)$ & $O(K)$ \\
-Grafo$^\dagger$ & BFS / Dijkstra & $O(V+E)$ / $O((V+E)\log V)$ & $O(V+E)$ \\
-Historial$^\dagger$ & run / undo / redo / enqueue & $O(1)$ cada una & $O(\text{consultas})$ \\
+Grafo & BFS / Dijkstra & $O(V+E)$ / $O((V+E)\log V)$ & $O(V+E)$ \\
+Historial & run / undo / redo / enqueue & $O(1)$ cada una & $O(\text{consultas})$ \\
 Fuerza bruta & cualquier consulta & $O(n)$ por consulta & --- \\
 \bottomrule
 \end{tabularx}
@@ -136,10 +154,34 @@ BST degenerado se estima con sus comparaciones exactas (el CP número $j$ cuesta
 $j$ comparaciones) por el costo medido de cada una, e insertion sort se mide
 hasta 10{,}000 y arriba se estima con $t(n) = t(10^4)\,(n/10^4)^2$.
 
-\porescribir{Gabriel}{El arnés: cómo se integran las mediciones de los tres, CSV
-y gráficas. Comparación de búsqueda exacta (hash contra recorrido lineal) y
-autocompletar (trie contra recorrer todo) con sus gráficas. Punto de
-equilibrio: cuántas consultas paga la construcción de cada índice.}
+El arnés llama, con los mismos registros, tamaños y repeticiones, a los
+\texttt{run()} de Felipe, de Román y del LRU, y junta todo en un CSV largo,
+una fila por medición. La corrida oficial es una sola, sobre \texttt{main};
+su SHA es [corrida oficial]. La búsqueda exacta mide la tabla hash contra
+el recorrido lineal, y el autocompletar mide el trie contra un recorrido que
+corta al juntar $k$ resultados, así que la ventaja medida del trie es una
+cota inferior. El punto de equilibrio es la construcción dividida entre
+(consulta lineal $-$ consulta con índice), tomada en el mismo $n$.
+
+\begin{figure}[H]
+\centering
+\begin{minipage}[t]{0.49\textwidth}
+  \centering
+  \IfFileExists{figuras/slide7_queries.png}{%
+    \includegraphics[width=\linewidth]{figuras/slide7_queries.png}}{%
+    \fbox{\parbox[c][4.2cm][c]{0.92\linewidth}{\centering\small
+      Consultas, log-log\\[0.35em]\texttt{[corrida oficial]}}}}
+\end{minipage}\hfill
+\begin{minipage}[t]{0.49\textwidth}
+  \centering
+  \IfFileExists{figuras/slide7_breakeven.png}{%
+    \includegraphics[width=\linewidth]{figuras/slide7_breakeven.png}}{%
+    \fbox{\parbox[c][4.2cm][c]{0.92\linewidth}{\centering\small
+      Punto de equilibrio\\[0.35em]\texttt{[corrida oficial]}}}}
+\end{minipage}
+\caption{Izquierda: pendiente medida de cada consulta. Derecha: consultas
+que pagan la construcción. Las cifras son [corrida oficial].}
+\end{figure}
 
 \subsection{Rangos: BST y AVL contra filtro lineal (Felipe)}
 \begin{figure}[H]
@@ -201,10 +243,25 @@ Altura 15, dentro de la cota $1.44\log_2(u+2) \approx 21.5$; 10.5\,MB.
 nodo y corte cuando el mínimo supera la tolerancia. Medición contra comparar con
 todos los nombres. Ejemplo: ``Garcis'' $\to$ ``Garcia''.}
 
-\subsection{Caché LRU (Gabriel, si se implementa)}
-\porescribir{Gabriel}{HashTable + lista doblemente enlazada delante del Engine;
-corriente de consultas con pocas muy repetidas y muchas raras (semilla fija);
-tasa de aciertos medida. Si no se implementa, borrar esta subsección.}
+\subsection{Caché LRU (Gabriel)}
+El LRU une una lista doblemente enlazada con la \texttt{HashTable}: la cabeza
+es lo recién usado y la cola se desaloja. \texttt{get} y \texttt{put} son
+$O(1)$ esperado. La tasa, aciertos sobre aciertos más fallos, incluye el
+arranque en frío. Con \texttt{SEED = 26} hay 10{,}000 consultas: la corriente
+sesgada toma el 2\,\% de los CP distintos y cae ahí con probabilidad 0.8; la
+uniforme sortea cualquier CP.
+
+\begin{table}[H]
+\centering\small
+\begin{tabular}{@{}lccc@{}}
+\toprule
+Corriente & 10 & 100 & 1{,}000 \\
+\midrule
+Sesgada   & [corrida oficial] & [corrida oficial] & [corrida oficial] \\
+Uniforme  & [corrida oficial] & [corrida oficial] & [corrida oficial] \\
+\bottomrule
+\end{tabular}
+\end{table}
 
 % ====================================================================
 \section{Ronda sorpresa}
@@ -235,8 +292,12 @@ líneas.}
         docente si se aceptan dentro de las estructuras.
   \item \textbf{El Top-K necesita los conteos ya hechos}: si los datos cambian,
         hay que recontar. Siguiente versión: mantener el conteo al insertar.
+  \item \textbf{Historial, grafo y \texttt{None}.} El historial no tiene tope.
+        Quedan 28 municipios aislados, y el peso entre estados no es una
+        distancia real. \texttt{None} no distingue una consulta mal escrita de
+        una ruta sin camino.
 \end{itemize}
-\porescribir{Román y Gabriel}{Uno o dos límites de su pilar y qué mejorarían.}
+\porescribir{Román}{Uno o dos límites de su pilar y qué mejoraría.}
 
 % ====================================================================
 \appendix
