@@ -29,8 +29,14 @@ class _Node:
 
 class LRUCache:
     def __init__(self, capacity):
-        if capacity is None or capacity < 0:
-            capacity = 0
+        """capacity es un entero >= 0. El 0 se permite: put no guarda nada.
+
+        bool es subclase de int, así que True y False se rechazan aparte
+        (True no es capacidad 1). Cualquier otro tipo, o un entero negativo,
+        lanza ValueError.
+        """
+        if isinstance(capacity, bool) or not isinstance(capacity, int) or capacity < 0:
+            raise ValueError("la capacidad tiene que ser un entero >= 0")
         self.capacity = capacity
         self._map = HashTable()
         self._head = _Node(None, None)
@@ -90,9 +96,9 @@ class LRUCache:
         if victim is self._head:
             return
         self._detach(victim)
-        removed = self._map.delete(victim.key)
-        if removed is None:
-            return
+        self._map.delete(victim.key)
+        # El nodo ya salió de la lista. _size baja aunque delete regrese
+        # None: si no, el contador queda por encima de los nodos enlazados.
         self._size -= 1
 
     def _detach(self, node):

@@ -21,6 +21,11 @@ class LRUTests(unittest.TestCase):
         self.assertIsNone(cache.get("97000"))
         self.assertEqual(len(cache), 0)
 
+    def test_capacity_rejects_non_integers_and_negatives(self):
+        for bad in (-1, "10", True, 1.5, None):
+            with self.assertRaises(ValueError):
+                LRUCache(bad)
+
     def test_evicts_the_least_recently_used(self):
         cache = LRUCache(2)
         cache.put("a", 1)
@@ -78,6 +83,23 @@ class LRUTests(unittest.TestCase):
         self.assertIsNone(cache._map.delete("a"))
         self.assertEqual([node.value for node in cache._map.get("b")], [2])
 
+    def test_evict_shrinks_size_when_delete_returns_none(self):
+        cache = LRUCache(1)
+        cache.put("a", 1)
+        cache._map.delete = lambda key: None
+        cache.put("b", 2)
+        self.assertEqual(len(cache), _linked_count(cache))
+        self.assertEqual(len(cache), 1)
+
+
+def _linked_count(cache):
+    count = 0
+    node = cache._head.next
+    while node is not cache._tail:
+        count += 1
+        node = node.next
+    return count
+
 
 class _Cp:
     def __init__(self, cp):
@@ -107,6 +129,25 @@ class LRUBenchTests(unittest.TestCase):
         self.assertLess(hits / 5000, 0.86)
         self.assertEqual(make_queries(cps, True, 100), make_queries(cps, True, 100))
 
+    def test_biased_queries_take_the_popular_group_from_popular_cps(self):
+        import benchmark.lru_bench as bench
+
+        cps = ["%05d" % i for i in range(100)]
+        calls = []
+        original = bench.popular_cps
+
+        def wrapped(arg):
+            calls.append(list(arg))
+            return ["00042"]
+
+        bench.popular_cps = wrapped
+        try:
+            queries = bench.make_queries(cps, True, 30)
+        finally:
+            bench.popular_cps = original
+        self.assertEqual(calls, [cps])
+        self.assertIn("00042", queries)
+
     def test_uniform_queries_use_any_cp(self):
         cps = ["%05d" % i for i in range(1000)]
         queries = make_queries(cps, False, 4000)
@@ -115,11 +156,11 @@ class LRUBenchTests(unittest.TestCase):
 
     def test_run_rows_match_fields_and_biased_beats_uniform(self):
         records = [_Cp("%05d" % i) for i in range(500)]
-        rows = run(sizes=(500,), repeats=2, records=records, source="sintetico",
+        rows = run(sizes=(500,), records=records, source="sintetico",
                    log=lambda *_args, **_kwargs: None)
-        self.assertEqual(rows, run(sizes=(500,), repeats=2, records=records,
+        self.assertEqual(rows, run(sizes=(500,), records=records,
                                    source="sintetico", log=lambda *_a, **_k: None))
-        self.assertEqual(len(rows), 6)
+        self.assertEqual(len(rows), 4)
         by = {}
         for row in rows:
             self.assertEqual(tuple(row.keys()), FIELDS)
@@ -131,8 +172,29 @@ class LRUBenchTests(unittest.TestCase):
             self.assertGreaterEqual(row["value"], 0.0)
             self.assertLessEqual(row["value"], 1.0)
             by[(row["case"], row["structure"])] = row["value"]
-        self.assertGreater(by[("biased", "lru_1000")], by[("uniform", "lru_1000")])
-        self.assertGreater(by[("biased", "lru_1000")], by[("biased", "lru_10")])
+        self.assertNotIn(("biased", "lru_1000"), by)
+        self.assertGreater(by[("biased", "lru_100")], by[("uniform", "lru_100")])
+        self.assertGreater(by[("biased", "lru_100")], by[("biased", "lru_10")])
+
+    def test_run_skips_capacities_that_do_not_evict(self):
+        ten = [_Cp("%05d" % i) for i in range(10)]
+        none = run(sizes=(10,), records=ten, source="sintetico",
+                   log=lambda *_a, **_k: None)
+        self.assertEqual(none, [])
+        eleven = [_Cp("%05d" % i) for i in range(11)]
+        rows = run(sizes=(11,), records=eleven, source="sintetico",
+                   log=lambda *_a, **_k: None)
+        self.assertEqual(sorted({row["structure"] for row in rows}), ["lru_10"])
+        self.assertEqual(len(rows), 2)
+
+    def test_log_prints_four_decimals(self):
+        records = [_Cp("%05d" % i) for i in range(50)]
+        lines = []
+        run(sizes=(50,), records=records, source="sintetico", log=lines.append)
+        rates = [line for line in lines if "capacidad" in line and "omite" not in line]
+        self.assertTrue(rates)
+        for line in rates:
+            self.assertRegex(line.split()[-1], r"^\d\.\d{4}$")
 
 
 if __name__ == "__main__":

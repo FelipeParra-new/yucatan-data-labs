@@ -4,19 +4,24 @@ Uso:
     python -m benchmark.lru_bench
     python -m benchmark.lru_bench --quick
 
-run(sizes, repeats, records, source, log) regresa filas con los FIELDS de
+run(sizes, records, source, log) regresa filas con los FIELDS de
 felipe_bench. sizes es el tamaño del catálogo, como en el arnés (None =
 todos los registros). Por cada tamaño mide la tasa de aciertos con
 capacidad 10, 100 y 1_000, sobre una corriente sesgada y sobre una uniforme.
+Una capacidad mayor o igual que los CP distintos se omite: el caché no
+desaloja nada y la tasa solo contaría los fallos de la primera vez.
 
-Corriente sesgada, con SEED = 26: se barajan los CP distintos y se toma el
-2 % (piso de n * 2 // 100, y al menos uno si hay CP). Cada consulta cae
-en ese grupo con probabilidad 0.8 y, si no, en cualquier CP del tramo,
-incluidos los populares. La uniforme sortea cualquier CP con la misma
-semilla. Las tres capacidades ven las mismas 10_000 consultas.
+La tasa incluye el arranque en frío. La primera consulta de cada CP es un
+fallo inevitable (el caché empieza vacío) y entra en aciertos + fallos.
+No es la tasa de régimen, después de llenar el caché.
 
-repeats repite esa lista sobre un caché vacío y promedia. Con la semilla
-fija cada pasada da la misma tasa.
+Corriente sesgada, con SEED = 26: popular_cps baraja los CP distintos y
+toma el 2 % (piso de n * 2 // 100, y al menos uno si hay CP). Cada
+consulta cae en ese grupo con probabilidad 0.8 y, si no, en cualquier CP
+del tramo, incluidos los populares. La uniforme sortea cualquier CP con
+la misma semilla. Las capacidades que sí se miden ven las mismas
+10_000 consultas. La semilla fija la lista, así que repetirla sobre un
+caché vacío da la misma tasa: no hay parámetro de repeticiones.
 """
 
 import argparse
@@ -61,9 +66,7 @@ def make_queries(cps, biased, count):
     rng = random.Random(SEED)
     if not biased:
         return [cps[rng.randrange(len(cps))] for _ in range(count)]
-    order = list(cps)
-    rng.shuffle(order)
-    popular = order[:popular_count(len(cps))]
+    popular = popular_cps(cps)
     queries = []
     for _ in range(count):
         if rng.random() < POPULAR_PROBABILITY:
@@ -94,14 +97,12 @@ def hit_rate(capacity, queries):
     return cache.hit_rate()
 
 
-def run(sizes=(None,), repeats=1, records=None, source=None, log=print):
+def run(sizes=(None,), records=None, source=None, log=print):
     """Corre las capacidades y regresa una lista de filas (FIELDS)."""
     if records is None:
         records, source = data_source.load(seed=SEED)
     if source is None:
         source = ""
-    if repeats is None or repeats < 1:
-        repeats = 1
 
     results = []
 
@@ -125,13 +126,13 @@ def run(sizes=(None,), repeats=1, records=None, source=None, log=print):
             ("uniform", make_queries(cps, False, QUERY_COUNT)),
         )
         for capacity in CAPACITIES:
+            if capacity >= len(cps):
+                log("   capacidad %d: se omite (>= %d CP distintos)" % (capacity, len(cps)))
+                continue
             for case, queries in streams:
-                total = 0.0
-                for _ in range(repeats):
-                    total += hit_rate(capacity, queries)
-                rate = total / repeats
+                rate = hit_rate(capacity, queries)
                 add(case, capacity, n, rate)
-                log("   %s, capacidad %d: %.3f" % (case, capacity, rate))
+                log("   %s, capacidad %d: %.4f" % (case, capacity, rate))
     return results
 
 
@@ -139,7 +140,7 @@ def print_summary(results, log=print):
     log("")
     log("%-10s %-12s %8s %s" % ("corriente", "estructura", "n", "tasa"))
     for row in results:
-        log("%-10s %-12s %8d %.3f" % (row["case"], row["structure"], row["n"], row["value"]))
+        log("%-10s %-12s %8d %.4f" % (row["case"], row["structure"], row["n"], row["value"]))
 
 
 def main():
@@ -147,10 +148,9 @@ def main():
         sys.stdout.reconfigure(encoding="utf-8")
     parser = argparse.ArgumentParser(description="Tasa de aciertos del LRU")
     parser.add_argument("--quick", action="store_true", help="solo los primeros 1,000 registros")
-    parser.add_argument("--repeats", type=int, default=1)
     args = parser.parse_args()
     sizes = (1_000,) if args.quick else (None,)
-    rows = run(sizes=sizes, repeats=args.repeats, log=print)
+    rows = run(sizes=sizes, log=print)
     print_summary(rows)
     missing = [name for name in FIELDS if rows and name not in rows[0]]
     if missing:
