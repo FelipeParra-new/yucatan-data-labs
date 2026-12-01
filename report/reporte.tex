@@ -1,0 +1,273 @@
+% Reporte técnico — MéridaSearch (Yucatán Data Labs) · Data Structures, UPY
+% Máximo 6 páginas sin contar la portada ni el apéndice del AI log.
+% Coordina: Felipe. Cada quien escribe donde dice \porescribir{Su nombre}{...}
+% y borra ese recuadro al terminar. Compilar en Overleaf (ver README.md).
+\documentclass[11pt]{article}
+\usepackage{upyreporte}
+\usepackage{amsmath}
+\captionsetup[figure]{name=Figura}
+
+% Las secciones son del reporte, no ejercicios.
+\makeatletter
+\renewcommand{\upy@lblejercicio}{Sección}
+% El pie de la plantilla pone alumno y matrícula; con tres autores se
+% amontona, así que va el nombre del equipo.
+\fancyfoot[L]{\sffamily\scriptsize\color{upygris}Yucatán Data Labs
+  \hspace{0.5em}{\color{upylinea}|}\hspace{0.5em}Román, Felipe y Gabriel}
+\makeatother
+% En los metadatos del PDF (autor) los saltos de línea se vuelven comas.
+\pdfstringdefDisableCommands{\def\\{, }}
+
+% Recuadro de "falta escribir": se ve en el PDF para que nadie lo olvide.
+\newcommand{\porescribir}[2]{%
+  \begin{tcolorbox}[colback=upylila!25,colframe=bisoro,boxrule=0.8pt,arc=2pt,
+                    left=6pt,right=6pt,top=4pt,bottom=4pt,fontupper=\small\sffamily]
+  \textbf{Por escribir — #1.} #2
+  \end{tcolorbox}}
+
+% ---------- Portada ----------
+\alumno{Román Alonso Sosa Fiesco\\ Felipe de Jesús Parra Serralta\\ Gabriel Enrique Rojas Velázquez}
+\matricula{2509195\\ 2509151\\ 2509179}
+\carrera{Licenciatura en Ingeniería en Datos e Inteligencia Artificial}
+\programa{TSU en Ciencia de Datos}
+\materia{Data Structures}
+\profesor{Jeanette Carrillo}      \etiquetadocente{Docente}
+\grupo{3B TSU Ciencia de Datos}   \salon{C103}
+\cuatrimestre{Septiembre--Diciembre 2026}
+
+\tituloreporte{MéridaSearch: estructuras de datos contra fuerza bruta}
+\subtitulo{Reporte técnico del proyecto final \textperiodcentered\ Yucatán Data Labs}
+\numactividad{}
+\fechaentrega{3 de diciembre de 2026}
+
+\begin{document}
+\portada
+
+% ====================================================================
+\section{Decisiones de diseño}
+% ====================================================================
+El motor carga el Catálogo Nacional de Códigos Postales de Correos de México
+(159{,}527 asentamientos, 31{,}860 CP distintos, 2{,}478 municipios) y responde
+cada tipo de consulta con una estructura propia. Ninguna estructura usa
+\texttt{dict}, \texttt{set}, \texttt{heapq}, \texttt{bisect} ni \texttt{sorted()};
+la biblioteca estándar aparece solo como línea base en el benchmark. Los CP se
+guardan como texto de 5 dígitos para no perder el cero inicial
+(\texttt{"06700"}), y los nombres se comparan con un único \texttt{normalize()}
+(sin acentos, minúsculas, sin espacios de más).
+
+\subsection{Almacenamiento e índices de búsqueda (Román)}
+\porescribir{Román}{DynamicArray (por qué arreglo y no lista enlazada), Record y
+load\_records (filas mal formadas, LoadReport), HashTable (encadenamiento, hash
+polinomial, rehash a 0.75, longitud máxima y promedio de cadenas), Trie (primer
+hijo, siguiente hermano) y normalize(). Unos 2--3 párrafos.}
+
+\subsection{Orden, rangos y ranking (Felipe)}
+\textbf{MinHeap.} Arreglo de tamaño fijo que duplica su capacidad, con
+padre $(i-1)/2$ e hijos $2i+1$ y $2i+2$. Guarda pares (prioridad, valor) y
+\emph{solo compara prioridades}, así que el valor puede ser un \texttt{Record} o
+un índice de municipio. Recibe un \texttt{compare} opcional: el mismo heap sirve
+como heap mínimo, heap máximo, base del heap sort, Top-K y el Dijkstra del
+grafo. \texttt{heapify} construye en $O(n)$ bajando desde el último padre.
+
+\textbf{BST de rangos.} Un nodo por CP distinto; los registros que comparten CP
+cuelgan del nodo en una lista enlazada, en el orden del archivo. Con el catálogo
+completo son 31{,}860 nodos para 159{,}527 registros. Todo es iterativo: el
+archivo viene ordenado por CP, así que el BST degenera en una lista de altura
+$n$ y una versión recursiva rebasa el límite de recursión de Python (1{,}000
+niveles). \texttt{range\_query} es un recorrido in-order con pila propia que
+poda: no baja a la izquierda si la clave ya es $\le$ \texttt{low}, no baja a la
+derecha si ya es $\ge$ \texttt{high} y se detiene al pasar \texttt{high}; cuesta
+$O(h+k)$.
+
+\textbf{Ordenamiento y multi-clave.} Los tres sorts reciben
+\texttt{compare(a, b)} que regresa $-1$, $0$ o $1$ y devuelven una lista nueva.
+El comparador de municipio y colonia normaliza ambos textos; como normalizar
+cuesta unos 2.5\,$\mu$s, hacerlo en cada una de las $\sim n\log n$
+comparaciones llevaría el merge sort del catálogo de 1\,s a unos 25\,s. Por eso
+\texttt{sort\_by\_municipality\_neighborhood} \emph{decora, ordena y quita la
+decoración}: arma pares (clave normalizada, registro) con $n$ normalizaciones,
+ordena los pares y saca los registros.
+
+\textbf{Estabilidad.} Merge sort e insertion sort son estables (en un empate
+toman primero el elemento de la izquierda); heap sort no, porque las bajadas
+del heap reordenan los empates. Consecuencia práctica: con merge sort, ordenar
+primero por colonia y después por municipio da lo mismo que un solo pase
+multi-clave; con heap sort el segundo pase revuelve el primero y hay que usar un
+solo comparador con las dos claves. Ambas cosas están verificadas en
+\texttt{tests/test\_sorts.py}.
+
+\textbf{Top-K.} Un min-heap de tamaño $K$ cuya raíz es el \emph{peor} de los $K$
+mejores: cada elemento que supera a la raíz la reemplaza. Cuesta $O(n\log K)$ en
+tiempo y $O(K)$ en memoria, contra $O(n\log n)$ y $O(n)$ de ordenar todo. La
+métrica es ``municipios con más colonias'' y la clave es
+\emph{municipio + estado}: el catálogo tiene 2{,}337 nombres para 2{,}478
+municipios (Benito Juárez existe en varios estados) y contar por nombre los
+mezclaría. Los empates se rompen alfabéticamente para que el resultado sea el
+mismo en cada corrida.
+
+\subsection{Grafo e historial (Gabriel)}
+\porescribir{Gabriel}{Qué es un nodo y qué es una arista, y por qué (oficina
+postal compartida o plan B por prefijo de CP); el peso y su supuesto; lista de
+adyacencia sin dict; BFS por niveles con cola propia; Dijkstra con el MinHeap.
+QueryHistory con dos pilas y BatchQueue. Unos 2 párrafos.}
+
+% ====================================================================
+\section{Complejidad teórica}
+% ====================================================================
+$n$ = registros, $u$ = CP distintos, $h$ = altura del árbol, $k$ = resultados,
+$m$ = largo del texto, $K$ = tamaño del Top-K, $V$/$E$ = nodos/aristas del
+grafo. Las filas marcadas con $^\dagger$ las confirma su dueño.
+
+\begin{table}[H]
+\centering\small
+\begin{tabularx}{\textwidth}{@{}l l X l@{}}
+\toprule
+Estructura & Operación & Tiempo & Memoria \\
+\midrule
+DynamicArray$^\dagger$ & append / get$(i)$ & $O(1)$ amortizado / $O(1)$ & $O(n)$ \\
+HashTable$^\dagger$ & put / get por CP & $O(1)$ promedio, $O(n)$ peor caso & $O(n)$ \\
+Trie$^\dagger$ & insert / autocomplete & $O(m)$ / $O(m + \text{nodos recorridos})$ & $O(\sum m)$ \\
+BST & insert / range\_query & $O(h)$ / $O(h+k)$; $h = u$ con CP ordenados & $O(n)$ \\
+AVL & insert / range\_query & $O(\log u)$ / $O(\log u + k)$ & $O(n)$ \\
+MinHeap & push / pop / heapify & $O(\log n)$ / $O(\log n)$ / $O(n)$ & $O(n)$ \\
+Insertion sort & ordenar & $O(n^2)$; $O(n)$ si ya viene ordenado & $O(1)$ extra \\
+Merge sort & ordenar & $O(n\log n)$ & $O(n)$ extra \\
+Heap sort & ordenar & $O(n\log n)$ & $O(n)$ (el heap) \\
+Top-K con heap & los $K$ mayores & $O(n\log K)$ & $O(K)$ \\
+Grafo$^\dagger$ & BFS / Dijkstra & $O(V+E)$ / $O((V+E)\log V)$ & $O(V+E)$ \\
+Historial$^\dagger$ & run / undo / redo / enqueue & $O(1)$ cada una & $O(\text{consultas})$ \\
+Fuerza bruta & cualquier consulta & $O(n)$ por consulta & --- \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+% ====================================================================
+\section{Benchmark}
+% ====================================================================
+\textbf{Método.} Se mide con $n$ = 1{,}000, 10{,}000, 50{,}000 y el catálogo
+completo (159{,}527), tomando los primeros $n$ registros del archivo. Cada
+tiempo es el \emph{mejor} de 5 repeticiones con el recolector de basura
+apagado, como hace \texttt{timeit}: el ruido del sistema solo puede sumar
+tiempo. Las consultas son las mismas para todos (\texttt{SEED = 26}). La memoria
+se mide aparte con \texttt{tracemalloc}. Lo cuadrático no se mide completo: el
+BST degenerado se estima con sus comparaciones exactas (el CP número $j$ cuesta
+$j$ comparaciones) por el costo medido de cada una, e insertion sort se mide
+hasta 10{,}000 y arriba se estima con $t(n) = t(10^4)\,(n/10^4)^2$.
+
+\porescribir{Gabriel}{El arnés: cómo se integran las mediciones de los tres, CSV
+y gráficas. Comparación de búsqueda exacta (hash contra recorrido lineal) y
+autocompletar (trie contra recorrer todo) con sus gráficas. Punto de
+equilibrio: cuántas consultas paga la construcción de cada índice.}
+
+\subsection{Rangos: BST y AVL contra filtro lineal (Felipe)}
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figuras/bst_vs_avl.png}
+\caption{CP insertados en el orden del archivo. Línea punteada y marcador hueco: estimado.}
+\end{figure}
+
+\begin{table}[H]
+\centering\small
+\begin{tabular}{@{}r rr rr rrr@{}}
+\toprule
+& \multicolumn{2}{c}{Altura} & \multicolumn{2}{c}{Construcción} & \multicolumn{3}{c}{Un rango de 300 CP (ms)} \\
+\cmidrule(lr){2-3}\cmidrule(lr){4-5}\cmidrule(l){6-8}
+$n$ & BST & AVL & BST & AVL & BST & AVL & Lineal \\
+\midrule
+1{,}000   & 720              & 10 & 0.04\,s & 0.006\,s & 0.17 & 0.02 & 0.06 \\
+10{,}000  & 2{,}986          & 12 & 2.0\,s  & 0.05\,s  & 0.81 & 0.07 & 0.58 \\
+50{,}000  & 8{,}221$^*$      & 14 & 28\,s$^*$  & 0.27\,s & 2.2$^*$ & 0.13 & 3.3 \\
+159{,}527 & 31{,}860$^*$     & 15 & 277\,s$^*$ & 1.0\,s  & 8.7$^*$ & 0.13 & 11.4 \\
+\bottomrule
+\multicolumn{8}{@{}l}{\footnotesize Consulta: promedio de 100 rangos al azar. $^*$ Estimado a partir de las comparaciones exactas.}
+\end{tabular}
+\end{table}
+
+Con 1{,}000 registros el filtro lineal le gana al BST y el AVL apenas es
+2.7$\times$ más rápido: con pocos datos el índice no se paga. Con el catálogo
+completo el AVL responde un rango 89$\times$ más rápido que el filtro lineal
+(0.13 contra 11.4\,ms) y su consulta casi no crece con $n$, como predice
+$O(\log u + k)$. El BST degenerado se comporta como una lista: su consulta crece
+igual que la fuerza bruta.
+
+\subsection{Ordenamiento y Top-K (Felipe)}
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figuras/sorts_top_k.png}
+\caption{Izquierda: ordenar por municipio y colonia normalizados, datos revueltos. Derecha: Top-10.}
+\end{figure}
+
+Ordenar el catálogo completo revuelto toma 1.2\,s con merge sort y 2.6\,s con
+heap sort; insertion sort tardaría unos 26 minutos (6.0\,s medidos con 10{,}000).
+En escala log-log las rectas de merge y heap sort tienen pendiente cercana a 1
+($n\log n$) y la de insertion sort cercana a 2 ($n^2$). El Top-10 sobre 159{,}527
+elementos toma 49\,ms con el heap contra 1.1\,s ordenando todo (23$\times$); sobre
+los 2{,}478 municipios reales, 1.1 contra 9.3\,ms. La ventaja crece con $n$
+porque $\log K$ es fijo y $\log n$ no.
+
+% ====================================================================
+\section{Boosters}
+% ====================================================================
+\subsection{Árbol AVL contra BST con entrada ordenada (Felipe)}
+Cada nodo guarda su altura; al insertar se baja como en un BST guardando el
+camino en una pila y al subir se recalcula la altura y, si el factor de balance
+llega a $\pm2$, se aplica la rotación que corresponde: LL (rotar a la derecha),
+RR (a la izquierda), LR (izquierda en el hijo y derecha en el nodo) o RL. La
+subida se detiene en cuanto un nodo no rota ni cambia de altura. Con los CP
+ordenados casi cada inserción provoca una rotación (31{,}845 rotaciones para
+31{,}860 CP), y aun así construir el AVL cuesta 1\,s y 2.2 millones de
+comparaciones, contra 2{,}482 millones (unos 277\,s) del BST. La altura queda en
+15, dentro de la cota $1.44\log_2(u+2) \approx 21.5$. El AVL usa 10.5\,MB al
+construirse con el catálogo completo.
+
+\subsection{Fuzzy search (Román)}
+\porescribir{Román}{Levenshtein podado con el trie: una fila de la matriz por
+nodo y corte cuando el mínimo supera la tolerancia. Medición contra comparar con
+todos los nombres. Ejemplo: ``Garcis'' $\to$ ``Garcia''.}
+
+\subsection{Caché LRU (Gabriel, si se implementa)}
+\porescribir{Gabriel}{HashTable + lista doblemente enlazada delante del Engine;
+corriente de consultas con pocas muy repetidas y muchas raras (semilla fija);
+tasa de aciertos medida. Si no se implementa, borrar esta subsección.}
+
+% ====================================================================
+\section{Ronda sorpresa}
+% ====================================================================
+Cada tipo de cambio tiene un responsable asignado desde antes: valores sucios y
+nuevos tipos de consulta, Román; duplicados, Román y Felipe; archivo mucho más
+grande, Felipe y Gabriel; municipio o arista inexistente, Gabriel. Preparación
+del pilar de Felipe: los árboles ya aceptan CP repetidos (se encadenan en el
+mismo nodo) y el Top-K cuenta por municipio + estado; para un archivo más grande
+el AVL es el índice por defecto, insertion sort tiene un límite y las
+estimaciones del BST se calculan sin construirlo.
+
+\porescribir{Todos, el día del pitch}{Qué archivo nos tocó, qué se rompió, qué
+cambiamos y qué midieron las pruebas y el benchmark después. Tres a cinco
+líneas.}
+
+% ====================================================================
+\section{Límites y mejoras}
+% ====================================================================
+\begin{itemize}[leftmargin=1.2em,itemsep=2pt]
+  \item \textbf{Heap sort no es estable}, así que no sirve para ordenar por
+        varias claves en pases sucesivos; el reporte de colonias usa merge sort.
+  \item \textbf{El BST degenerado y el insertion sort del catálogo completo son
+        estimados}: construirlos tomaría 4.6 y 26 minutos. Las estimaciones son
+        exactas en comparaciones, no en tiempo.
+  \item \textbf{Los arreglos de respaldo son \texttt{list} de Python de tamaño
+        fijo} (\texttt{[None] * capacidad}); está pendiente confirmar con la
+        docente si se aceptan dentro de las estructuras.
+  \item \textbf{El Top-K necesita los conteos ya hechos}: si los datos cambian,
+        hay que recontar. Siguiente versión: mantener el conteo al insertar.
+\end{itemize}
+\porescribir{Román y Gabriel}{Uno o dos límites de su pilar y qué mejorarían.}
+
+% ====================================================================
+\appendix
+\section*{Apéndice: registro de uso de IA}
+% ====================================================================
+\porescribir{Román (coordina el AI log)}{Pasar aquí la tabla de
+\texttt{AI\_LOG.md} al final del proyecto. Este apéndice no cuenta en las 6
+páginas.}
+
+\end{document}
