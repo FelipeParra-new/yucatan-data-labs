@@ -1,6 +1,7 @@
 # Reporte técnico
 
 Coordina **Felipe**. Máximo 6 páginas sin contar la portada ni el apéndice del AI log.
+Reparto: unas 1.5 páginas por pilar (Román, Felipe, Gabriel, cada uno con una figura como máximo) y 1.5 para las partes comunes (introducción, tabla de complejidad, método, ronda sorpresa y límites).
 
 | Archivo | Qué es |
 | --- | --- |
