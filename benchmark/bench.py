@@ -12,8 +12,11 @@ Qué hace:
    fuerza bruta sobre la lista.
 3. Llama al run() de Felipe (rangos BST/AVL, sorts y Top-K) con los mismos
    registros, en la misma corrida.
-4. Calcula el punto de equilibrio de cada índice contra su versión lineal.
-5. Escribe benchmark/results/felipe.csv (las filas de Felipe, para sus
+4. Llama al run() de benchmark/lru_bench.py: tasa de aciertos del LRU
+   (metric = "hit_rate") con los mismos registros y tamaños.
+5. Calcula el punto de equilibrio de cada índice contra su versión lineal
+   (las filas del LRU no tienen línea base y no entran).
+6. Escribe benchmark/results/felipe.csv (las filas de Felipe, para sus
    gráficas) y benchmark/results/bench.csv (todas las filas). Mismo formato
    largo que Felipe: una medición por fila, columnas FIELDS.
 
@@ -38,6 +41,7 @@ import sys
 
 from benchmark import data_source
 from benchmark import felipe_bench
+from benchmark import lru_bench
 from benchmark.felipe_bench import FIELDS, best_time, peak_memory
 from core.hash_table import HashTable
 from core.text import normalize
@@ -234,7 +238,8 @@ def run(sizes=SIZES, repeats=REPEATS, records=None, source=None, log=print):
     return results
 
 
-def run_all(sizes=SIZES, repeats=REPEATS, records=None, source=None, with_felipe=True, log=print):
+def run_all(sizes=SIZES, repeats=REPEATS, records=None, source=None, with_felipe=True,
+            with_lru=True, log=print):
     """Todo en una corrida. Regresa (filas de Felipe, todas las filas, notas)."""
     if records is None:
         records, source = data_source.load(seed=SEED)
@@ -245,7 +250,10 @@ def run_all(sizes=SIZES, repeats=REPEATS, records=None, source=None, with_felipe
         felipe_rows = felipe_bench.run(sizes=sizes, repeats=repeats, records=records,
                                        source=source, log=log)
     own_rows = run(sizes=sizes, repeats=repeats, records=records, source=source, log=log)
-    measured = felipe_rows + own_rows
+    lru_rows = []
+    if with_lru:        # sin repeats: la semilla fija la corriente y la tasa
+        lru_rows = lru_bench.run(sizes=sizes, records=records, source=source, log=log)
+    measured = felipe_rows + own_rows + lru_rows
     extra, notes = break_even(measured)
     return felipe_rows, measured + extra, notes
 
@@ -289,10 +297,12 @@ def main():
     parser.add_argument("--quick", action="store_true", help="solo n = 1,000 y 1 repetición")
     parser.add_argument("--no-felipe", action="store_true",
                         help="no correr rangos, sorts ni Top-K (más rápido)")
+    parser.add_argument("--no-lru", action="store_true", help="no medir la tasa de aciertos del LRU")
     args = parser.parse_args()
     sizes, repeats = ((1_000,), 1) if args.quick else (SIZES, REPEATS)
     felipe_rows, results, notes = run_all(sizes=sizes, repeats=repeats,
-                                          with_felipe=not args.no_felipe)
+                                          with_felipe=not args.no_felipe,
+                                          with_lru=not args.no_lru)
     if felipe_rows:
         print("\nCSV: %s" % os.path.relpath(felipe_bench.write_csv(felipe_rows)))
     print("CSV: %s" % os.path.relpath(write_csv(results, BENCH_PATH)))
