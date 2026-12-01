@@ -71,13 +71,14 @@ def style(ax, title, ylabel):
         ax.spines[side].set_color(GRID)
 
 
-def plot_panel(ax, rows, case, structures, metric, title, ylabel):
+def plot_panel(ax, rows, case, structures, metric, title, ylabel, linear_label=None):
     for s in structures:
         xs, ys = series(rows, case, s, metric)
         if xs:
             ys = [y * 1000 for y in ys] if metric.endswith("_s") else ys
+            label = linear_label if (s == "linear" and linear_label) else LABELS[s]
             ax.plot(xs, ys, marker="o", markersize=4, linewidth=1.8,
-                    color=COLORS[s], label=LABELS[s],
+                    color=COLORS[s], label=label,
                     linestyle="--" if s == "linear" else "-")
     style(ax, title, ylabel)
     ax.legend(frameon=False, labelcolor=TEXT_2, fontsize=8)
@@ -88,7 +89,8 @@ def chart_search(rows):
     plot_panel(axes[0], rows, "exact_search", ("hash", "avl", "linear"), "query_s",
                "Búsqueda exacta por CP", "ms por consulta")
     plot_panel(axes[1], rows, "autocomplete", ("trie", "linear"), "query_s",
-               "Autocompletar (prefijo de 3 letras, k = 10)", "ms por consulta")
+               "Autocompletar (prefijo de 3 letras, k = 10)", "ms por consulta",
+               linear_label="Recorrido con corte en k")
     plot_panel(axes[2], rows, "fuzzy_d1", ("trie_pruned", "linear"), "query_s",
                "Fuzzy, tolerancia 1", "ms por consulta")
     fig.tight_layout()
@@ -100,9 +102,9 @@ def chart_search(rows):
 
 def chart_build(rows):
     fig, axes = plt.subplots(1, 2, figsize=(9.5, 4), facecolor=SURFACE)
-    plot_panel(axes[0], rows, "build", ("hash", "trie", "avl"), "build_s",
+    plot_panel(axes[0], rows, "build", ("hash", "trie"), "build_s",
                "Tiempo de construcción", "ms")
-    for s in ("hash", "trie", "avl"):
+    for s in ("hash", "trie"):
         xs, ys = series(rows, "build", s, "peak_bytes")
         axes[1].plot(xs, [y / 1e6 for y in ys], marker="o", markersize=4, linewidth=1.8,
                      color=COLORS[s], label=LABELS[s])

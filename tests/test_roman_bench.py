@@ -17,9 +17,11 @@ class TestRomanBench(unittest.TestCase):
             ("autocomplete", "trie"), ("autocomplete", "linear"),
             ("fuzzy_d1", "trie_pruned"), ("fuzzy_d1", "linear"),
             ("fuzzy_d2", "trie_pruned"), ("fuzzy_d2", "linear"),
-            ("build", "hash"), ("build", "trie"), ("build", "avl"),
+            ("build", "hash"), ("build", "trie"),
         }
         self.assertTrue(expected <= cases, expected - cases)
+        # El AVL se mide una sola vez, en felipe_bench.
+        self.assertNotIn(("build", "avl"), cases)
         for r in results:
             self.assertGreaterEqual(r["value"], 0)
         # La poda visita solo una parte del trie.

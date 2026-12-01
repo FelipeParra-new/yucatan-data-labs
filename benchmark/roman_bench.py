@@ -8,7 +8,7 @@ Casos (cada uno contra su línea base sin estructura):
     exact_search   HashTable.get(cp) y AVL.search(cp)  vs  recorrer todo comparando el CP
     autocomplete   Trie.autocomplete(prefijo, k)       vs  recorrer todo comparando el inicio
     fuzzy          fuzzy_search podado con el trie     vs  edit_distance contra todos los nombres
-    build          costo (tiempo y memoria) de armar cada índice
+    build          costo (tiempo y memoria) de armar el hash y el trie (el AVL: ver felipe_bench)
 
 Escribe benchmark/results/roman.csv en el mismo formato largo que
 felipe.csv (case, structure, n, metric, value, estimated, source), para
@@ -18,8 +18,13 @@ Justicia de las comparaciones:
 - Las líneas base no pagan normalize() en cada consulta: los nombres se
   normalizan una vez, fuera de la medición. Así el trie se compara contra
   el recorrido lineal más rápido que se puede escribir.
-- El autocompletar lineal se detiene en cuanto junta k resultados (más
-  favorable para la línea base que recorrerlo todo).
+- El autocompletar lineal es un "recorrido con corte en k": se detiene en
+  cuanto junta k resultados, más favorable para la línea base que recorrerlo
+  todo, así que la ventaja del trie es una cota inferior.
+- Método de medición: mínimo de REPEATS = 5 corridas. Excepción por costo: el
+  fuzzy lineal arriba de 10,000 registros usa 1 corrida de FUZZY_SCAN_QUERIES
+  = 2 consultas (cada una tarda ~8 s con todo el catálogo); el resto, 5
+  corridas. Quien cite esos números debe decirlo.
 - Antes de medir cada caso se verifica que la estructura y la línea base
   den lo mismo; si no coinciden se lanza AssertionError.
 
@@ -49,7 +54,7 @@ REPEATS = 5
 EXACT_QUERIES = 200          # consultas del hash / AVL
 EXACT_LINEAR_QUERIES = 20    # el recorrido lineal es lento: menos consultas
 AUTOCOMPLETE_QUERIES = 100
-AUTOCOMPLETE_LINEAR_QUERIES = 20
+AUTOCOMPLETE_LINEAR_QUERIES = AUTOCOMPLETE_QUERIES   # los mismos prefijos: con el corte en k el costo varía mucho de uno a otro
 PREFIX_LENGTH = 3
 K = 10
 FUZZY_TOLERANCES = (1, 2)
@@ -243,10 +248,10 @@ def bench_fuzzy(rows, names, n, repeats, rng, trie, add):
 def bench_build(rows, n, repeats, add):
     add("build", "hash", n, "build_s", best_time(lambda: build_hash(rows), repeats))
     add("build", "trie", n, "build_s", best_time(lambda: build_trie(rows), repeats))
-    add("build", "avl", n, "build_s", best_time(lambda: build_tree(AVLTree, rows), repeats))
+    # El AVL no se repite aquí: su construcción y memoria ya salen una sola vez
+    # en felipe_bench (caso range), con la misma build_tree y los mismos tamaños.
     add("build", "hash", n, "peak_bytes", peak_memory(lambda: build_hash(rows)))
     add("build", "trie", n, "peak_bytes", peak_memory(lambda: build_trie(rows)))
-    add("build", "avl", n, "peak_bytes", peak_memory(lambda: build_tree(AVLTree, rows)))
     trie = build_trie(rows)
     add("build", "trie", n, "nodes", trie.node_count())
     add("build", "trie", n, "distinct_names", trie.word_count())
