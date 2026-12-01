@@ -20,7 +20,7 @@ import math
 import os
 import sys
 
-from benchmark.bench import BENCH_PATH as RESULTS_PATH
+from benchmark.bench import BENCH_PATH as RESULTS_PATH, FUZZY_SINGLE_RUN_ABOVE
 
 OUT_DIR = os.path.dirname(RESULTS_PATH)
 
@@ -126,6 +126,16 @@ def slope(points):
     return (count * sum_xy - sum_x * sum_y) / denom
 
 
+def format_bar_value(value):
+    """Consultas de la barra: enteras desde 10; abajo, un decimal.
+
+    ``%.0f`` vuelve 0 a 0.2 y 0.3, que es lo que da el fuzzy.
+    """
+    if value >= 10:
+        return format(int(round(value)), ",")
+    return "%.1f" % value
+
+
 def format_slope(number):
     if number is None:
         return "—"
@@ -225,6 +235,19 @@ def largest_measured(pts):
     return chosen
 
 
+def breakeven_label(case, structure, n):
+    """Dos líneas para que el eje x se lea. El fuzzy grande avisa «1 corrida».
+
+    El CSV no trae esa marca. El umbral es el de ``bench.FUZZY_SINGLE_RUN_ABOVE``:
+    arriba de ese n el equilibrio usa el recorrido lineal de una sola corrida.
+    """
+    text = "%s\n%s (n = %s)" % (
+        case_title(case), structure_label(case, structure), format(n, ","))
+    if case.startswith("fuzzy") and n > FUZZY_SINGLE_RUN_ABOVE:
+        text += "\n1 corrida"
+    return text
+
+
 def breakeven_bars(rows):
     """Una barra por índice: la fila medida de mayor n, con ese n en la etiqueta."""
     found = []
@@ -238,8 +261,7 @@ def breakeven_bars(rows):
             "structure": structure,
             "n": n,
             "value": chosen["value"],
-            "label": "%s / %s (n = %s)" % (
-                case_title(case), structure_label(case, structure), format(n, ",")),
+            "label": breakeven_label(case, structure, n),
         })
     return found
 
@@ -323,6 +345,13 @@ def plot_series(ax, pts, color, label, scale=1.0):
         )
 
 
+def _panel_grid(count):
+    """Hasta 3 paneles en una fila. Con más, dos filas: 26 pulgadas no caben en la slide."""
+    if count <= 3:
+        return 1, count
+    return 2, (count + 1) // 2
+
+
 def build_query_figure(rows):
     grouped = groups(rows, "query_s")
     cases = []
@@ -332,11 +361,18 @@ def build_query_figure(rows):
     if not cases:
         return None
     plt = _pyplot()
+    nrows, ncols = _panel_grid(len(cases))
     fig, axes = plt.subplots(
-        1, len(cases), figsize=(5.2 * len(cases), 4.8), facecolor=SURFACE, squeeze=False,
+        nrows, ncols, figsize=(4.4 * ncols, 3.8 * nrows),
+        facecolor=SURFACE, squeeze=False,
     )
-    axes = axes[0]
-    for ax, case in zip(axes, cases):
+    flat = []
+    for row_axes in axes:
+        for ax in row_axes:
+            flat.append(ax)
+    for ax in flat[len(cases):]:
+        ax.set_visible(False)
+    for ax, case in zip(flat, cases):
         style_axes(ax, case_title(case), "Milisegundos por consulta")
         for group_case, structure, pts in grouped:
             if group_case != case:
@@ -347,7 +383,9 @@ def build_query_figure(rows):
                 query_legend(case, structure, pts), scale=1000,
             )
         ax.margins(x=0.18)
-        ax.legend(frameon=False, fontsize=8, loc="upper left", labelcolor=TEXT_2)
+        # En el rango la leyenda en upper left cae encima del BST.
+        loc = "lower right" if case == "range" else "upper left"
+        ax.legend(frameon=False, fontsize=8, loc=loc, labelcolor=TEXT_2)
     fig.suptitle(
         "Pendiente medida contra la teórica, en log-log",
         x=0.01, ha="left", fontsize=13, color=TEXT, fontweight="bold",
@@ -382,7 +420,11 @@ def build_breakeven_figure(rows):
     colors = [series_color(bar["structure"]) for bar in bars]
     ax.bar(positions, values, color=colors, width=0.62, zorder=3)
     ax.set_xticks(positions)
-    ax.set_xticklabels(labels, color=TEXT_2)
+    # Dos líneas y rotadas: en horizontal se enciman y no se leen.
+    ax.set_xticklabels(labels, color=TEXT_2, rotation=30, ha="right")
+    if min(values) > 0:
+        # De 0.2 a cientos la escala lineal esconde las barras del fuzzy.
+        ax.set_yscale("log")
     ax.set_ylabel("Consultas para pagar la construcción", color=TEXT_2, fontsize=9)
     ax.set_title(
         BREAKEVEN_TITLE,
@@ -396,7 +438,7 @@ def build_breakeven_figure(rows):
         ax.spines[side].set_color(GRID)
     i = 0
     while i < len(values):
-        ax.annotate("%.0f" % values[i], (positions[i], values[i]),
+        ax.annotate(format_bar_value(values[i]), (positions[i], values[i]),
                     textcoords="offset points", xytext=(0, 6), ha="center",
                     color=TEXT, fontsize=10)
         i += 1
