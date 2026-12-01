@@ -1,5 +1,5 @@
 `CPdescarga.txt`: Catálogo Nacional de Códigos Postales de Correos de México (SEPOMEX),
-descargado el 30 de noviembre de 2026 del sitio oficial de Correos de México
+descargado el 29 de noviembre de 2026 del sitio oficial de Correos de México
 (consulta de códigos postales → "Todos" los estados, formato TXT). Gratuito.
 
 - 159,527 asentamientos, 31,860 CP distintos, 2,478 municipios, 32 estados.

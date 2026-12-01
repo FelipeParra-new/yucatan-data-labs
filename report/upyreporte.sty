@@ -1,0 +1,380 @@
+% =====================================================================
+%  upyreporte.sty — Formato de reportes de práctica
+%  Universidad Politécnica de Yucatán
+%  Felipe de Jesús Parra Serralta — 2509151
+%
+%  Uso:  \usepackage{upyreporte}            % con emblema en la portada
+%        \usepackage[sinmarca]{upyreporte}  % portada sin emblema de fondo
+%
+%  Compilar con latexmk -pdf actividad-NN.tex (la portada usa TikZ con
+%  "remember picture", que necesita dos pasadas; latexmk las hace solo).
+%
+%  v2.0 (2026/10/29) — Diseño propio. Conserva los comandos de la v1
+%       (\portada, \ejercicio, \codigo, \listadoextra, \ejecucion,
+%       \captura, notas) para que las instrucciones del proyecto sigan
+%       valiendo, y añade \numactividad para el número grande de la
+%       portada. La etiqueta «Capturas» y \emergencystretch ya vienen
+%       aquí, de modo que el .tex no tiene que acordarse de ellas.
+% =====================================================================
+\NeedsTeXFormat{LaTeX2e}
+\ProvidesPackage{upyreporte}[2026/10/29 v2.0 Reportes UPY (F. Parra)]
+
+% --------------------------------------------------------------------
+% Opciones del paquete
+% --------------------------------------------------------------------
+\newif\ifupy@marca \upy@marcatrue
+\DeclareOption{sinmarca}{\upy@marcafalse}
+\ProcessOptions\relax
+
+% --------------------------------------------------------------------
+% Codificación e idioma
+% --------------------------------------------------------------------
+\RequirePackage[T1]{fontenc}
+\RequirePackage[utf8]{inputenc}
+\RequirePackage{textcomp}
+% es-noshorthands  : evita que babel se pelee con el código de los listados.
+% es-nodecimaldot  : sin esto, babel rompe la aritmética de coordenadas de tikz.
+\RequirePackage[spanish,mexico,es-noshorthands,es-nodecimaldot,es-tabla]{babel}
+
+% --------------------------------------------------------------------
+% Tipografía: familia IBM Plex completa
+%   Texto corrido : IBM Plex Serif
+%   Titulares     : IBM Plex Sans (negritas en seminegra)
+%   Código        : IBM Plex Mono
+%   Si alguna no está instalada, se degrada sin romper la compilación.
+% --------------------------------------------------------------------
+\IfFileExists{plex-serif.sty}
+  {\RequirePackage[scale=0.95]{plex-serif}}
+  {\IfFileExists{charter.sty}{\RequirePackage{charter}}{}}
+\IfFileExists{plex-sans.sty}
+  {\RequirePackage[scale=0.95,semibold]{plex-sans}}
+  {\IfFileExists{helvet.sty}{\RequirePackage[scaled=0.92]{helvet}}{}}
+\IfFileExists{plex-mono.sty}
+  {\RequirePackage[scale=0.86]{plex-mono}}
+  {\IfFileExists{zi4.sty}{\RequirePackage[varqu,varl,scaled=0.96]{zi4}}{}}
+\RequirePackage{microtype}
+
+% --------------------------------------------------------------------
+% Paleta: morado y oro de los logotipos, más una tinta casi negra
+% --------------------------------------------------------------------
+\RequirePackage{xcolor}
+\definecolor{upymorado}{HTML}{511487}  % morado UPY
+\definecolor{bisoro}{HTML}{D89E35}     % oro BIS
+\definecolor{upytinta}{HTML}{1E1630}   % titulares y barra del código
+\definecolor{upygris}{HTML}{6E6880}    % texto secundario
+\definecolor{upylinea}{HTML}{D9D2E6}   % filetes y marcos
+\definecolor{upylila}{HTML}{EFEAF7}    % fondos suaves
+\definecolor{upyfondo}{HTML}{F9F7FC}   % fondo de los listados
+\definecolor{upycadena}{HTML}{9A5B0F}  % cadenas de texto en el código
+
+% --------------------------------------------------------------------
+% Página
+% --------------------------------------------------------------------
+\RequirePackage[letterpaper,top=2.8cm,bottom=2.6cm,left=2.4cm,right=2.4cm,
+                headheight=18pt,headsep=14pt,footskip=1.2cm]{geometry}
+\RequirePackage{graphicx}
+\RequirePackage{float}
+\RequirePackage{tabularx}
+\RequirePackage{booktabs}
+\RequirePackage{enumitem}
+\RequirePackage{ragged2e}
+\RequirePackage{lastpage}
+\RequirePackage{tikz}
+\RequirePackage{tcolorbox}
+\tcbuselibrary{skins,breakable,listings}
+
+\setlength{\parskip}{0.6em}
+\setlength{\parindent}{0pt}
+\setlength{\emergencystretch}{3em}   % identificadores largos de Python
+\linespread{1.08}
+
+% --------------------------------------------------------------------
+% Campos de la entrega (se llenan desde el .tex)
+% --------------------------------------------------------------------
+\newcommand{\upy@alumno}{}      \newcommand{\alumno}[1]{\renewcommand{\upy@alumno}{#1}}
+\newcommand{\upy@matricula}{}   \newcommand{\matricula}[1]{\renewcommand{\upy@matricula}{#1}}
+\newcommand{\upy@carrera}{}     \newcommand{\carrera}[1]{\renewcommand{\upy@carrera}{#1}}
+\newcommand{\upy@programa}{}    \newcommand{\programa}[1]{\renewcommand{\upy@programa}{#1}}
+\newcommand{\upy@materia}{}     \newcommand{\materia}[1]{\renewcommand{\upy@materia}{#1}}
+\newcommand{\upy@profesor}{}    \newcommand{\profesor}[1]{\renewcommand{\upy@profesor}{#1}}
+\newcommand{\upy@grupo}{}       \newcommand{\grupo}[1]{\renewcommand{\upy@grupo}{#1}}
+\newcommand{\upy@salon}{}       \newcommand{\salon}[1]{\renewcommand{\upy@salon}{#1}}
+\newcommand{\upy@cuatri}{}      \newcommand{\cuatrimestre}[1]{\renewcommand{\upy@cuatri}{#1}}
+\newcommand{\upy@titulo}{}      \newcommand{\tituloreporte}[1]{\renewcommand{\upy@titulo}{#1}}
+\newcommand{\upy@subtitulo}{}   \newcommand{\subtitulo}[1]{\renewcommand{\upy@subtitulo}{#1}}
+\newcommand{\upy@numact}{}      \newcommand{\numactividad}[1]{\renewcommand{\upy@numact}{#1}}
+\newcommand{\upy@fecha}{\today} \newcommand{\fechaentrega}[1]{\renewcommand{\upy@fecha}{#1}}
+% Etiqueta del docente: cámbiala a Profesora / Profesor / Mtra. si lo prefieres.
+\newcommand{\upy@etiqdocente}{Docente}
+\newcommand{\etiquetadocente}[1]{\renewcommand{\upy@etiqdocente}{#1}}
+
+% Etiquetas fijas del documento. Se redefinen en el .tex, no aquí.
+\newcommand{\upy@lblejercicio}{Ejercicio}
+\newcommand{\upy@lblcodigo}{Código}
+\newcommand{\upy@lblejecucion}{Capturas}
+\newcommand{\upy@lblnotas}{Observaciones}
+\newcommand{\upy@lblpendiente}{Falta la captura}
+
+% Versalitas falsas: mayúsculas con un poco de espaciado
+\newcommand{\upy@caps}[1]{\textls[90]{\MakeUppercase{#1}}}
+
+% --------------------------------------------------------------------
+% Encabezado y pie
+% --------------------------------------------------------------------
+\RequirePackage{fancyhdr}
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\sffamily\scriptsize\color{upygris}%
+  {\color{upymorado}\bfseries\upy@materia}\ifx\upy@titulo\empty\else
+  \hspace{0.5em}{\color{upylinea}|}\hspace{0.5em}\upy@titulo\fi}
+\fancyhead[R]{\raisebox{-0.25\height}{\includegraphics[height=0.46cm]{logos/upy_horizontal.png}}}
+\fancyfoot[L]{\sffamily\scriptsize\color{upygris}\upy@alumno
+  \ifx\upy@matricula\empty\else\hspace{0.5em}{\color{upylinea}|}\hspace{0.5em}\upy@matricula\fi}
+\fancyfoot[R]{\sffamily\scriptsize{\color{upymorado}\bfseries\thepage}%
+  {\color{upygris}\,/\,\pageref*{LastPage}}}
+\renewcommand{\headrulewidth}{0pt}
+\renewcommand{\footrulewidth}{0pt}
+
+% --------------------------------------------------------------------
+% Títulos
+% --------------------------------------------------------------------
+\RequirePackage{titlesec}
+% Sección = ejercicio: rótulo dorado «EJERCICIO 1», título en tinta y una
+% barra morada corta debajo.
+\titleformat{\section}[display]
+  {\sffamily}
+  {\footnotesize\bfseries\color{bisoro}\upy@caps{\upy@lblejercicio}~\thesection}
+  {0.2em}
+  {\LARGE\bfseries\color{upytinta}\raggedright\hyphenpenalty=10000}
+  [\vspace{0.25em}{\color{upymorado}\rule{2.4cm}{2.4pt}}]
+\titlespacing*{\section}{0pt}{2.2em}{0.6em}
+
+% Subsección: mayúsculas moradas con una marca dorada a la izquierda.
+\newcommand{\upy@subtit}[1]{%
+  {\color{bisoro}\rule[-0.12em]{3pt}{1em}}\hspace{0.55em}\upy@caps{#1}}
+\titleformat{\subsection}[hang]
+  {\sffamily\small\bfseries\color{upymorado}}
+  {}{0pt}{\upy@subtit}
+\titlespacing*{\subsection}{0pt}{1.7em}{0.55em}
+
+% Línea de descripción bajo el título de un ejercicio
+\newcommand{\upy@bajada}[1]{%
+  {\vspace{0.1em}\rmfamily\itshape\color{upygris}#1\par}\vspace{0.3em}}
+
+% --------------------------------------------------------------------
+% Listados de código: caja con barra superior oscura que muestra el
+% archivo y una franja lila para los números de línea.
+% --------------------------------------------------------------------
+\RequirePackage{listings}
+\renewcommand{\lstlistingname}{Listado}
+\lstdefinestyle{upypython}{
+  language=Python,
+  basicstyle=\ttfamily\footnotesize,
+  keywordstyle=\color{upymorado}\bfseries,
+  commentstyle=\color{upygris}\itshape,
+  stringstyle=\color{upycadena},
+  numbers=left,
+  numberstyle=\ttfamily\scriptsize\color{upygris},
+  numbersep=3.2mm,
+  breaklines=true,
+  breakatwhitespace=false,
+  breakindent=1.2em,
+  postbreak=\mbox{\textcolor{bisoro}{$\hookrightarrow$}\space},
+  tabsize=4,
+  showstringspaces=false,
+  keepspaces=true,
+  columns=fullflexible,
+  upquote=true,
+  extendedchars=true,
+  % Acentos y signos españoles dentro del código
+  literate=%
+    {á}{{\'a}}1 {é}{{\'e}}1 {í}{{\'i}}1 {ó}{{\'o}}1 {ú}{{\'u}}1
+    {Á}{{\'A}}1 {É}{{\'E}}1 {Í}{{\'I}}1 {Ó}{{\'O}}1 {Ú}{{\'U}}1
+    {ñ}{{\~n}}1 {Ñ}{{\~N}}1 {ü}{{\"u}}1 {Ü}{{\"U}}1
+    {¿}{{?`}}1 {¡}{{!`}}1 {°}{{\textdegree}}1
+}
+\lstset{style=upypython}
+
+\newcommand{\upy@franja}{%
+  \begin{tcbclipinterior}
+    \fill[upylila] (interior.south west) rectangle ([xshift=7mm]interior.north west);
+  \end{tcbclipinterior}}
+
+% \upy@listado{título de la barra}{ruta}
+\newtcbinputlisting{\upy@listado}[2]{%
+  enhanced, breakable, listing only,
+  listing file={#2},
+  listing options={style=upypython},
+  colback=upyfondo, colframe=upytinta, boxrule=0pt, arc=3pt,
+  left=9.5mm, right=3mm, top=1.5mm, bottom=1.5mm,
+  colbacktitle=upytinta, coltitle=white,
+  toptitle=1.6mm, bottomtitle=1.6mm,
+  title={\ttfamily\footnotesize #1\hfill
+         {\sffamily\scriptsize\bfseries\color{bisoro}\upy@caps{Python}}},
+  overlay unbroken and first={\upy@franja},
+  overlay middle and last={\upy@franja},
+  before skip=0.8em, after skip=1.1em}
+
+% \codigo[pie]{ruta/archivo.py}  -> subsección "Código" + listado
+\newcommand{\codigo}[2][]{%
+  \subsection{\upy@lblcodigo}%
+  \if\relax\detokenize{#1}\relax
+    \upy@listado{\detokenize{#2}}{#2}%
+  \else
+    \upy@listado{#1}{#2}%
+  \fi}
+
+% \listadoextra{ruta}{pie} -> listado adicional sin encabezado propio
+\newcommand{\listadoextra}[2]{\upy@listado{#2}{#1}}
+
+% \ejecucion -> subsección "Capturas"
+\newcommand{\ejecucion}{\subsection{\upy@lblejecucion}}
+
+% --------------------------------------------------------------------
+% Pies de figura
+% --------------------------------------------------------------------
+\RequirePackage[font=small,labelfont={bf,sf,color=upymorado},textfont=sf,
+                labelsep=period,skip=7pt]{caption}
+\captionsetup[figure]{name=Captura}
+
+% --------------------------------------------------------------------
+% Capturas: cada imagen va en una «ventana» con barra de título,
+% tres puntos y la ruta del archivo.
+% --------------------------------------------------------------------
+\newcommand{\upy@puntos}{%
+  \tikz[baseline=-0.6ex]{%
+    \fill[upymorado] (0,0) circle (1.15pt);
+    \fill[bisoro] (0.17,0) circle (1.15pt);
+    \fill[upygris!55] (0.34,0) circle (1.15pt);}}
+
+% Caja que aparece cuando todavía no existe la imagen
+\newlength{\upy@ancho}
+\newcommand{\upy@pendiente}[1]{%
+  \setlength{\upy@ancho}{\dimexpr\linewidth-14pt\relax}%
+  \begin{tikzpicture}
+    \node[fill=upyfondo,draw=upygris,dashed,line width=0.6pt,
+          text width=\upy@ancho,inner xsep=6pt,inner ysep=12mm,
+          align=center]
+      {{\sffamily\bfseries\color{upygris}\upy@lblpendiente}\\[3pt]
+       {\ttfamily\footnotesize\color{upygris}\detokenize{#1}}};
+  \end{tikzpicture}}
+
+% \captura[ancho]{ruta/imagen.png}{pie}
+\newcommand{\captura}[3][0.92]{%
+  \begin{figure}[H]
+    \begin{tcolorbox}[enhanced,center,width=#1\linewidth,
+        colback=white,colframe=upylinea,boxrule=0.6pt,arc=4pt,
+        left=0pt,right=0pt,top=0pt,bottom=0pt,boxsep=0pt,
+        colbacktitle=upylila,coltitle=upygris,titlerule=0.6pt,
+        toptitle=1.3mm,bottomtitle=1.3mm,lefttitle=2.5mm,righttitle=2.5mm,
+        title={\upy@puntos\hfill{\ttfamily\scriptsize\detokenize{#2}}},
+        before skip=0.4em,after skip=0pt]
+      \IfFileExists{#2}
+        {\includegraphics[width=\linewidth]{#2}}
+        {\upy@pendiente{#2}}
+    \end{tcolorbox}
+    \caption{#3}
+  \end{figure}}
+
+% Bloque de observaciones al cierre de un ejercicio
+\newenvironment{notas}
+  {\par\vspace{0.9em}\begin{tcolorbox}[enhanced,breakable,
+      colback=upylila,colframe=upylila,boxrule=0pt,arc=3pt,
+      left=11pt,right=10pt,top=13pt,bottom=8pt,
+      attach boxed title to top left={xshift=10pt,yshift=-\tcboxedtitleheight/2},
+      boxed title style={colback=bisoro,colframe=bisoro,arc=2pt,boxrule=0pt,
+                         left=5pt,right=5pt,top=1.5pt,bottom=1.5pt},
+      coltitle=white,
+      title={\sffamily\scriptsize\bfseries\upy@caps{\upy@lblnotas}},
+      before upper={\setlength{\parskip}{0.55em}}]}
+  {\end{tcolorbox}}
+
+% --------------------------------------------------------------------
+% Portada
+%   Franja superior blanca con el logotipo y la carrera, banda morada a
+%   todo lo ancho con la materia, el título y el número de la actividad
+%   en grande, filete dorado y una rejilla de datos de 3 × 2.
+% --------------------------------------------------------------------
+\newcommand{\upy@dato}[2]{%
+  {\sffamily\tiny\bfseries\color{upymorado}\upy@caps{#1}\par}%
+  \vspace{2pt}{\sffamily\small\color{upytinta}#2\par}}
+
+\newcommand{\portada}{%
+\begin{titlepage}
+\thispagestyle{empty}
+\begin{tikzpicture}[remember picture,overlay]
+  % Emblema de fondo, sangrando por la esquina inferior izquierda
+  \ifupy@marca
+    \node[opacity=0.07,anchor=center] at ([xshift=1.4cm,yshift=1.3cm]current page.south west)
+      {\includegraphics[width=10cm]{logos/upy_emblema.png}};
+  \fi
+  % Logotipo y carrera
+  \node[anchor=north west,inner sep=0pt] at ([xshift=2.4cm,yshift=-2.2cm]current page.north west)
+    {\includegraphics[height=1.9cm]{logos/upy_horizontal.png}};
+  \node[anchor=north east,inner sep=0pt,align=right,text width=7.2cm,
+        font=\sffamily\scriptsize,text=upygris]
+    at ([xshift=-2.4cm,yshift=-2.35cm]current page.north east)
+    {\upy@carrera\ifx\upy@programa\empty\else\\[2pt]\upy@programa\fi};
+  % Banda morada y filete dorado
+  \fill[upymorado] ([yshift=-6.6cm]current page.north west)
+    rectangle ([yshift=-16.2cm]current page.north east);
+  \fill[bisoro] ([yshift=-16.2cm]current page.north west)
+    rectangle ([yshift=-16.45cm]current page.north east);
+  % Número grande de la actividad
+  \ifx\upy@numact\empty\else
+    \node[anchor=south east,inner sep=0pt,text=bisoro,
+          font=\sffamily\bfseries\fontsize{150}{150}\selectfont]
+      at ([xshift=-1.9cm,yshift=-15.55cm]current page.north east) {\upy@numact};
+  \fi
+  % Materia, título y subtítulo
+  \node[anchor=north west,inner sep=0pt,text width=12.4cm,align=left]
+    at ([xshift=2.4cm,yshift=-7.9cm]current page.north west)
+    {{\sffamily\footnotesize\bfseries\color{bisoro}\upy@caps{\upy@materia}\par}%
+     \vspace{0.75cm}%
+     {\sffamily\bfseries\fontsize{28}{33}\selectfont\color{white}\hyphenpenalty=10000\exhyphenpenalty=10000\upy@titulo\par}%
+     \ifx\upy@subtitulo\empty\else
+       \vspace{0.45cm}{\rmfamily\itshape\fontsize{13}{17}\selectfont\color{upylila}\upy@subtitulo\par}%
+     \fi};
+  % Rejilla de datos
+  \foreach \col/\eti/\val/\fila in {
+      0/{Alumno}/{\upy@alumno}/0,
+      1/{Matrícula}/{\upy@matricula}/0,
+      2/{Grupo}/{\upy@grupo\ifx\upy@salon\empty\else\ \textperiodcentered\ salón \upy@salon\fi}/0,
+      0/{\upy@etiqdocente}/{\upy@profesor}/1,
+      1/{Cuatrimestre}/{\upy@cuatri}/1,
+      2/{Fecha de entrega}/{\upy@fecha}/1}{%
+    \node[anchor=north west,inner sep=0pt,text width=5.2cm,align=left]
+      at ([xshift=2.4cm+\col*5.75cm,yshift=-18.0cm-\fila*2.3cm]current page.north west)
+      {\upy@dato{\eti}{\val}};
+  }
+  \foreach \col in {1,2}{%
+    \draw[upylinea,line width=0.6pt]
+      ([xshift=2.4cm+\col*5.75cm-0.35cm,yshift=-17.95cm]current page.north west)
+      -- ++(0,-3.9cm);
+  }
+\end{tikzpicture}
+\null
+\end{titlepage}
+\setcounter{page}{2}}
+
+% --------------------------------------------------------------------
+% Estructura de cada ejercicio
+% --------------------------------------------------------------------
+% \ejercicio{Título}{Descripción breve}   -> encabezado numerado
+\newcommand{\ejercicio}[2]{%
+  \section{#1}%
+  \if\relax\detokenize{#2}\relax\else\upy@bajada{#2}\fi}
+
+% --------------------------------------------------------------------
+% Enlaces y metadatos del PDF (hyperref va al final)
+% --------------------------------------------------------------------
+\RequirePackage[colorlinks=true,linkcolor=upymorado,
+                urlcolor=upymorado,citecolor=upymorado]{hyperref}
+\AtBeginDocument{%
+  \hypersetup{
+    pdftitle={\upy@materia\ \textemdash\ \upy@titulo},
+    pdfauthor={\upy@alumno},
+    pdfsubject={\upy@materia},
+    pdfkeywords={UPY, \upy@grupo, \upy@cuatri}}}
+
+\endinput
