@@ -1,0 +1,78 @@
+# Tablero de Gabriel: Claude Code + Cursor
+
+Fuente única de estado para las dos herramientas. Al empezar, lee tu carril; al terminar, cambia el estado de tus filas y agrega tres líneas en la Bitácora. Fecha límite: jueves 3 de diciembre de 2026, 23:59 (ese día es el pitch).
+
+## Decisiones vigentes
+
+- Arista: dos municipios comparten oficina (`c_oficina`) o prefijo de 3 dígitos del CP. Peso = |diferencia de CP mediano| (mediana baja de los CP distintos). Evidencia: `benchmark/explore_edges.py`.
+- Reglas del equipo: `CLAUDE.md`. Claude Code y Cursor lo cargan solos.
+- CC = Claude Code (saldo compartido con claude.ai). CU = Cursor (saldo aparte). Gabriel decide, revisa y escribe con sus palabras.
+- Una sola corrida oficial del benchmark (CC-6), en una sola máquina y con el código congelado; de ahí salen las cifras del reporte y de las slides 4, 5 y 7.
+
+## Carriles
+
+| Id | Tarea | Archivos | Estado |
+|---|---|---|---|
+| CC-1 | Filas del AI log del arnés y del grafo: proponer el texto; Gabriel confirma la última columna | `AI_LOG.md` | hecho; falta la última columna de la fila de la integración |
+| CC-2 | Mensaje para Román: formato de retorno de `bfs_hops` y `shortest_path` para el Engine, y petición de `HashTable.delete(key)` para el LRU (propuesta: la versión de 0a54f23) | — | enviado; en espera de Román (formato y `delete`; plazo: martes 1, 20:00) |
+| CU-1 | Revisión cruzada de `core/graph.py` y `benchmark/bench.py` con un modelo que no sea Claude: hallazgos con archivo:línea, sin editar | — | hecho en fc55254 (IDE): BFS, Dijkstra y las reglas de `core/` en orden; hallazgos en la bitácora, código sin tocar |
+| CU-2 | Revisar el PR #3 de Felipe: cifras del reporte contra `benchmark/results/felipe.csv`; Gabriel comenta y aprueba | — | pendiente |
+| CC-3 | Corregir lo que Gabriel acepte de CU-1; commit de la guardia `tests/test_core_rules.py` si Gabriel la aprueba (avisar al equipo: corre en el CI); push y PR gabriel → main; merge de main cuando el PR #3 esté unido | `core/graph.py`, `benchmark/bench.py`, sus pruebas, `tests/test_core_rules.py` | en curso: merge con la rama de Cursor hecho (5c707ee); guardia aprobada y en commit aparte; PR #4 abierto; `bfs_hops` con `n` no entero → `[]`; corregidos los 3 hallazgos válidos de CU-1; falta push y el merge de main tras el PR #3 |
+| CU-3 | `QueryHistory` (dos pilas) y `BatchQueue` (cola, FIFO) con sus pruebas. Gabriel lo escribe con Tab; el Agent, solo las pruebas. Puede importar `LinkedQueue` de `core/graph.py` sin modificarlo | `core/history.py`, `tests/test_history.py` | existe (agente en la nube de Cursor, 0a54f23): cumple el contrato y la guardia; falta CC-4 y que Gabriel lo entienda línea por línea |
+| CC-4 | `/code-review` de `core/history.py` (ya está en la rama); CU corrige | — | pendiente |
+| CU-4 | Gráficas log-log de `bench.csv`, pendiente medida contra la teórica y punto de equilibrio. Pruebas con `skipUnless(matplotlib)`: el CI no instala matplotlib | `benchmark/charts.py`, `tests/test_charts.py` | `charts.py` existe y ya lee `bench.csv` (slide7_queries y slide7_breakeven); faltan la pendiente contra la teórica y `test_charts.py` |
+| CU-5 | LRU (nivel 3) y su tasa de aciertos con una corriente sesgada (SEED = 26). Se decide el martes 1 a las 20:00. Sin `remove(key)`: plan B con una casilla mutable por clave, declarando que el mapa crece con las claves distintas | `core/lru.py`, `tests/test_lru.py`, `benchmark/lru_bench.py` | hay una versión en 0a54f23 (usa `HashTable.delete`), fuera de la rama |
+| CU-6 | Borrador de los recuadros de Gabriel en `report/reporte.tex` (grafo e historial, arnés y punto de equilibrio, LRU, límites); Gabriel lo reescribe. Requiere el PR #3 en main | `report/reporte.tex` (solo sus recuadros) | pendiente |
+| CU-7 | Guion de la demo (3 min) y texto de las slides 6 y 7. Si el Engine no está, la demo llama a los módulos | `docs/pitch/`, `benchmark/demo.py` | borradores en la rama (`docs/pitch/`, `benchmark/demo.py`), con cifras del 30 nov; falta revisarlos con Gabriel |
+| CU-8 | Archivo misterioso para el ensayo del miércoles (para un compañero) | fuera del repo | pendiente |
+| CU-9 | Simulacro de defensa: 15 preguntas sobre BFS, Dijkstra y el arnés; Gabriel responde por escrito | — | pendiente |
+| CC-5 | Corregir solo las respuestas equivocadas del simulacro | — | pendiente |
+| CC-6 | Integración final: merge de main, suite completa, benchmark completo una sola vez, gráficas, y cifras del reporte y las slides contra el CSV | — | pendiente |
+
+## Calendario
+
+- Lunes 30: CC-1, CC-2, CU-1 y CU-2 en la mañana; CC-3, CU-3 y CC-4 en la tarde.
+- Martes 1: CU-4; CU-5 se decide a las 20:00.
+- Miércoles 2: CU-6, CU-7, CU-8 (ensayo de la ronda sorpresa), CU-9 y CC-5.
+- Jueves 3: CC-6 antes del pitch; después, solo correcciones. Entrega a las 23:59.
+
+## Reglas de coordinación
+
+1. Cada herramienta edita solo los archivos de sus filas. Si necesita uno ajeno, lo anota en Bloqueos y se detiene. `AI_LOG.md` lo escribe Claude Code con lo que Gabriel confirme; en este tablero, cada quien sus filas, salvo Claude Code al integrar, que actualiza el estado de cualquier fila.
+2. `git add` con rutas explícitas; nunca `git add -A`, `git add .` ni `git commit -a`: el otro carril puede tener trabajo a medias. `CLAUDE.local.md` y `.cursor/` no se suben.
+3. Antes de cada commit, `python -m unittest` completo en verde (incluye la guardia de `core/`). Si falla una prueba del otro carril, no se toca: va a Bloqueos.
+4. Push y pull requests: solo Claude Code o Gabriel. Los commits de Cursor terminan con «(Cursor)».
+5. Quien escribe no revisa. Lo de Claude Code lo revisa Cursor con un modelo que no sea Claude; lo de Cursor lo revisa Claude Code con `/code-review`. El revisor reporta, corrige el dueño, decide Gabriel.
+6. `AI_LOG.md`: una fila por pieza, con herramienta y modelo; la última columna la llena Gabriel.
+7. El arranque de `CLAUDE.md` (usuario, PRs, pruebas) se hace solo en la primera sesión del día: el tablero ya trae el estado.
+8. Cursor solo desde el IDE con esta carpeta abierta: ni agentes en la nube ni el chat del proyecto de Cursor sobre el repositorio.
+9. Si dos herramientas discrepan (criterio, cifras, archivos), las dos se detienen y Gabriel lo decide con Claude en claude.ai.
+
+## Ahorro de tokens
+
+- Nunca abrir `data/CPdescarga.txt` (15.7 MB) ni pegar CSV completos: scripts y resúmenes.
+- Una tarea por conversación: `/clear` en Claude Code entre tareas; chat nuevo en Cursor.
+- Durante el desarrollo, `python -m benchmark.bench --quick`; la corrida completa, solo en CC-6.
+- Revisar diffs, no archivos enteros: `git diff main...gabriel -- <archivo>`.
+- Tab e Inline Edit de Cursor no cargan `CLAUDE.md`: la guardia atrapa dict, set, sorted y compañía en `core/`.
+- Claude Code carga este tablero en cada sesión: mantenerlo corto y pasar lo terminado a una línea en Hechos.
+
+## Hechos
+
+- 29–30 nov (Claude Code): `explore_edges.py`; arnés `bench.py` (8 pruebas); grafo `graph.py` (23 pruebas); corrida completa del benchmark (30 nov). Nada de eso estaba en GitHub.
+- 29 nov, 21:42: `origin/gabriel` (0a54f23) no era trabajo de Claude Code: lo subió un agente en la nube de Cursor (Grok), con criterio de solo oficina y un `HashTable.delete` en el archivo de Román. Gabriel lo detuvo.
+- 30 nov: merge de las dos ramas (5c707ee), sin push. Quedan `history.py`, `charts.py` y `demo.py` (adaptados); salen `lru.py` y `scripts/count_offices.py`; `hash_table.py` como en main. Cifras del README, `docs/pitch/` y `docs/report/gabriel.md` recalculadas o marcadas pendientes. Suite: 179 pruebas en verde, con la guardia.
+
+## Bloqueos
+
+- `HashTable` no tiene `delete(key)` y `put` agrega en lugar de reemplazar (Román): afecta CU-5. Petición enviada (CC-2); respuesta a más tardar el martes 1, 20:00.
+- `engine.py` (Román) aún no está en main: afecta CU-7.
+
+## Bitácora
+
+Formato: fecha · carril · qué se hizo / qué falta / qué debe saber Gabriel.
+
+- 30 nov · CC-3 · Merge de origin/gabriel (Cursor) con la rama de Claude Code, resuelto según la decisión de Gabriel; 179 pruebas en verde. / Falta: push y PR, CU-1, enviar el mensaje a Román. La guardia entra al CI de todo el equipo: avisar a Román y Felipe. / `history.py` lo escribió el agente de Cursor: hay que poder explicarlo sin ayuda.
+- 30 nov · CC-3 · CU-1 descartada (revisó 0a54f23: `choose_strategy`, `survey`, `Route`, `THEORY`, `linear_prefix` no existen aquí); nada corregido por ella. Arreglado el hueco real: `bfs_hops(start, None)` lanzaba TypeError, ahora `[]` con su prueba. / Falta: repetir CU-1 en el IDE; CU-2 lo hace Gabriel con Cursor. / Regla 8 endurecida: Cursor solo desde el IDE.
+- 30 nov · CU-1 · Revisión en el IDE sobre fc55254 de `core/graph.py` y `benchmark/bench.py`; no edité código. BFS, Dijkstra, la arista mínima, el lazo, `n` no entero y el equilibrio con ahorro positivo están bien y con prueba. / Falta: Gabriel elige qué pasa a CC-3. / `bench.py:124` con `k<0` no iguala al trie; `bench.py:128` no termina si toda colonia queda de menos de 3 caracteres; `bench.py:264` truena si `query_s` es 0; `graph.py:326` mediana lexicográfica si el CP no trae 5 dígitos (el catálogo sí); `graph.py:125` `name_of` truena con índice inválido.
+- 30 nov · CC-3 · De CU-1, 3 válidos corregidos con prueba: `print_summary` con `speedup` None imprime «—»; `make_prefixes` regresa [] si ninguna colonia llega a 3 caracteres y `run` omite autocompletar (mismos prefijos con SEED); `name_of` regresa None con índice inválido (antes -1 daba el último). Inválidos: `k<0` (siempre K = 10) y la mediana lexicográfica (`normalize_cp` rellena a 5). 184 pruebas en verde. / Falta: push al PR #4. / Saber explicar por qué la revisión de `make_prefixes` no cambia los prefijos.

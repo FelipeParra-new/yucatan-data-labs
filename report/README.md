@@ -27,7 +27,6 @@ Escribe tu texto donde está el recuadro y borra la línea `\porescribir{...}{..
 
 | Sección | Quién |
 | --- | --- |
-| Portada: nombres completos y matrículas | Román, Gabriel |
 | 1. Almacenamiento e índices (DynamicArray, HashTable, Trie) | Román |
 | 1. Grafo e historial | Gabriel |
 | 2. Tabla de complejidad: confirmar las filas con † | dueño de cada fila |
