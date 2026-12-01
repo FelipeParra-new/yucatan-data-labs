@@ -57,6 +57,24 @@ class HistoryTests(unittest.TestCase):
         self.assertEqual(len(batch), 0)
         self.assertEqual(batch.process_all(), [])
 
+    def test_a_failing_query_keeps_the_rest_of_the_batch(self):
+        def fn(query):
+            if query == "bad":
+                raise ValueError("consulta invalida")
+            return query
+
+        batch = BatchQueue(fn)
+        batch.enqueue("97000")
+        batch.enqueue("bad")
+        batch.enqueue("01000")
+        self.assertEqual(batch.process_all(), ["97000", None, "01000"])
+        self.assertEqual(batch.errors, [("bad", "consulta invalida")])
+        self.assertEqual(len(batch), 0)
+
+        batch.enqueue("97000")
+        self.assertEqual(batch.process_all(), ["97000"])
+        self.assertEqual(batch.errors, [])
+
     def test_history_without_engine_stores_the_query(self):
         history = QueryHistory()
         self.assertEqual(history.run("97000"), "97000")

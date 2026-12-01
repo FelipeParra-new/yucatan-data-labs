@@ -4,13 +4,17 @@ QueryHistory: dos pilas enlazadas, deshacer y rehacer. Una consulta nueva
 vacía la pila de rehacer (lo que se había deshecho ya no se puede rehacer).
 undo y redo con la pila vacía regresan None; no truenan.
 
-BatchQueue: la cola de la Activity 6. process_all la vacía en orden FIFO
-y guarda cada resultado. Un lote vacío regresa [].
+BatchQueue: la cola de la Activity 6, con LinkedQueue del grafo.
+process_all la vacía en orden FIFO y guarda cada resultado. Si una
+consulta lanza, su lugar queda en None, el mensaje va a self.errors y
+el resto del lote sigue. Un lote vacío regresa [].
 
 Ninguna de las dos usa list como pila o cola, ni deque, ni dict. El
-resultado de process_all sí es una list de Python: es la respuesta, igual
-que autocomplete del trie, no el almacén de la estructura.
+resultado de process_all y self.errors sí son list de Python: son la
+respuesta, igual que autocomplete del trie, no el almacén de la estructura.
 """
+
+from core.graph import LinkedQueue
 
 
 class QuerySnapshot:
@@ -55,45 +59,6 @@ class _Stack:
         return self._size
 
 
-class _Queue:
-    class _Node:
-        __slots__ = ("value", "next")
-
-        def __init__(self, value):
-            self.value = value
-            self.next = None
-
-    def __init__(self):
-        self._head = None
-        self._tail = None
-        self._size = 0
-
-    def enqueue(self, value):
-        node = _Queue._Node(value)
-        if self._tail is None:
-            self._head = node
-        else:
-            self._tail.next = node
-        self._tail = node
-        self._size += 1
-
-    def dequeue(self):
-        if self._head is None:
-            return None
-        node = self._head
-        self._head = node.next
-        if self._head is None:
-            self._tail = None
-        self._size -= 1
-        return node.value
-
-    def is_empty(self):
-        return self._head is None
-
-    def __len__(self):
-        return self._size
-
-
 class QueryHistory:
     """run ejecuta la consulta, undo regresa a la anterior, redo la rehace.
 
@@ -118,11 +83,14 @@ class QueryHistory:
         return result
 
     def undo(self):
-        """Vuelve a la consulta anterior. None si la pila de deshacer está vacía."""
+        """Vuelve a la consulta anterior. None si la pila de deshacer está vacía.
+
+        La primera consulta no se deshace: antes de ella no hay estado al
+        cual volver, por eso regresa None.
+        """
         if self._undo.is_empty():
             return None
-        if self._current is not None:
-            self._redo.push(self._current)
+        self._redo.push(self._current)
         self._current = self._undo.pop()
         return self._current
 
@@ -130,8 +98,7 @@ class QueryHistory:
         """Rehace lo último deshecho. None si no hay nada que rehacer."""
         if self._redo.is_empty():
             return None
-        if self._current is not None:
-            self._undo.push(self._current)
+        self._undo.push(self._current)
         self._current = self._redo.pop()
         return self._current
 
@@ -140,26 +107,41 @@ class QueryHistory:
 
 
 class BatchQueue:
-    """Cola de consultas. process_all las corre en el orden en que entraron."""
+    """Cola de consultas. process_all las corre en el orden en que entraron.
+
+    self.errors guarda los (consulta, mensaje) que lanzaron en el último
+    process_all. Se reinicia al empezar cada lote.
+    """
 
     def __init__(self, execute=None):
         self._execute = execute
-        self._queue = _Queue()
+        self._queue = LinkedQueue()
+        self.errors = []
 
     def enqueue(self, query):
         self._queue.enqueue(query)
 
     def __len__(self):
-        return len(self._queue)
+        return self._queue.size()
 
     def process_all(self, execute=None):
         """Vacía la cola en FIFO y regresa la lista de resultados.
 
-        Lote vacío → [].
+        Lote vacío → []. Si fn lanza con una consulta, esa posición queda
+        en None, se guarda (consulta, mensaje) en self.errors y se sigue
+        con las demás, en el mismo orden. self.errors se reinicia aquí.
         """
         fn = execute if execute is not None else self._execute
         out = []
+        self.errors = []
         while not self._queue.is_empty():
             query = self._queue.dequeue()
-            out.append(query if fn is None else fn(query))
+            if fn is None:
+                out.append(query)
+                continue
+            try:
+                out.append(fn(query))
+            except Exception as error:
+                out.append(None)
+                self.errors.append((query, str(error)))
         return out
