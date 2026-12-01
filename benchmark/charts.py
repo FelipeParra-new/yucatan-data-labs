@@ -8,10 +8,11 @@ de Felipe) y escribe, en la misma carpeta:
     slide7_queries.png      consultas, log-log, pendiente medida y teórica
     slide7_breakeven.png    consultas que pagan cada índice
 
-Las series salen del CSV por (case, structure, metric). Los nombres no están
-fijos: el martes entran las filas de Román (exact_search, fuzzy_d1, …) y
-aparecen solas. La pendiente teórica solo está definida para esas series de
-query_s; el resto sale como «teórica —».
+Colores y etiquetas: los de benchmark/roman_charts.py (PR #7). La pendiente
+teórica solo está definida para las series de query_s de Román; el resto
+sale como «teórica —». Los puntos con estimated = 1 no entran a la pendiente
+y se dibujan con marcador hueco y línea punteada. Dos filas con el mismo
+(case, structure, metric, n) son un error: no se juntan en una serie.
 """
 
 import csv
@@ -27,8 +28,33 @@ SURFACE = "#fcfcfb"
 TEXT = "#0b0b0b"
 TEXT_2 = "#52514e"
 GRID = "#e4e3df"
-# Orden fijo. Se recorre por serie dentro del panel; no depende del nombre.
-PALETTE = ("#2a78d6", "#1baf7a", "#eb6834", "#8a8984", "#6b4c9a", "#c4a35a")
+# Iguales a benchmark/roman_charts.py. El color sale del nombre, no del
+# orden de la serie dentro del panel.
+COLORS = {
+    "hash": "#2a78d6",         # azul
+    "trie": "#2a78d6",
+    "trie_pruned": "#2a78d6",
+    "avl": "#1baf7a",          # aqua
+    "linear": "#eb6834",       # naranja: la línea base
+}
+LABELS = {
+    "hash": "Tabla hash",
+    "avl": "AVL",
+    "trie": "Trie",
+    "trie_pruned": "Trie podado",
+    "linear": "Recorrer todo",
+}
+# Nombres que roman_charts.py no tiene (HashTable del arnés actual, sorts).
+FALLBACK = ("#8a8984", "#6b4c9a", "#c4a35a", "#3d6b4f")
+CASE_TITLES = {
+    "exact_search": "Búsqueda exacta por CP",
+    "exact": "Búsqueda exacta por CP",
+    "autocomplete": "Autocompletar (prefijo de 3 letras, k = 10)",
+    "fuzzy_d1": "Fuzzy, tolerancia 1",
+    "fuzzy_d2": "Fuzzy, tolerancia 2",
+    "range": "Consulta de rango",
+}
+BREAKEVEN_TITLE = "Punto de equilibrio"
 
 # Pendiente de log10(tiempo) contra log10(n) para query_s.
 # AVL: entre n = 1_000 y 159_527, log n en ejes log-log tiene pendiente ~0.1.
@@ -70,14 +96,20 @@ def slope(points):
     """
     xs = []
     ys = []
+    first_n = None
+    same_n = True
     for point in points:
         n, value = _n_value(point)
         if n <= 0 or value <= 0:
             return None
+        if first_n is None:
+            first_n = n
+        elif n != first_n:
+            same_n = False
         xs.append(math.log10(n))
         ys.append(math.log10(value))
     count = len(xs)
-    if count < 2:
+    if count < 2 or same_n:
         return None
     sum_x = sum_y = sum_xx = sum_xy = 0.0
     i = 0
@@ -103,29 +135,72 @@ def format_slope(number):
     return ("%.2f" % rounded).rstrip("0").rstrip(".")
 
 
+def measured_points(points):
+    """Filas con estimated = 0. Una tupla (n, valor) cuenta como medida."""
+    kept = []
+    for point in points:
+        if isinstance(point, dict) and point.get("estimated"):
+            continue
+        kept.append(point)
+    return kept
+
+
+def structure_label(case, structure):
+    """Etiqueta de roman_charts.py. Autocompletar lineal corta al juntar k."""
+    if case == "autocomplete" and structure.lower() == "linear":
+        return "Recorrido con corte en k"
+    key = structure.lower()
+    if key in LABELS:
+        return LABELS[key]
+    return structure
+
+
+def series_color(structure):
+    key = structure.lower()
+    if key in COLORS:
+        return COLORS[key]
+    total = 0
+    for ch in structure:
+        total = (total * 33 + ord(ch)) % 10007
+    return FALLBACK[total % len(FALLBACK)]
+
+
+def case_title(case):
+    if case in CASE_TITLES:
+        return CASE_TITLES[case]
+    return case.replace("_", " ")
+
+
 def query_legend(case, structure, points):
-    """«pendiente X (teórica Y)»; Y es «—» si esa serie no tiene teórica."""
+    """«pendiente X (teórica Y)» con la pendiente de las filas medidas.
+
+    Y es «—» si esa serie no tiene teórica. Los puntos estimados no entran.
+    """
     theory = QUERY_THEORY.get((case, structure))
+    measured = slope(measured_points(points))
     return "%s: pendiente %s (teórica %s)" % (
-        structure, format_slope(slope(points)), format_slope(theory))
-
-
-def series(rows, case, structure, metric):
-    found = [
-        row for row in rows
-        if row["case"] == case and row["structure"] == structure and row["metric"] == metric
-    ]
-    found.sort(key=lambda row: row["n"])
-    return found
+        structure_label(case, structure), format_slope(measured), format_slope(theory))
 
 
 def groups(rows, metric):
-    """(case, structure, puntos) en el orden del CSV, sin nombres fijos."""
+    """(case, structure, puntos) en el orden del CSV, sin nombres fijos.
+
+    ValueError si dos filas comparten (case, structure, metric, n): serían
+    dos arneses distintos metidos en la misma serie.
+    """
     order = []
     buckets = {}
+    seen = {}
     for row in rows:
         if row["metric"] != metric:
             continue
+        identity = (row["case"], row["structure"], metric, row["n"])
+        if identity in seen:
+            raise ValueError(
+                "hay dos filas con el mismo (case, structure, metric, n): "
+                "(%s, %s, %s, %s)" % identity
+            )
+        seen[identity] = True
         key = (row["case"], row["structure"])
         if key not in buckets:
             buckets[key] = []
@@ -137,6 +212,49 @@ def groups(rows, metric):
         pts.sort(key=lambda row: row["n"])
         found.append((case, structure, pts))
     return found
+
+
+def largest_measured(pts):
+    """La fila con estimated = 0 y el mayor n, o None si todas son estimadas."""
+    chosen = None
+    for point in pts:
+        if point.get("estimated"):
+            continue
+        if chosen is None or point["n"] > chosen["n"]:
+            chosen = point
+    return chosen
+
+
+def breakeven_bars(rows):
+    """Una barra por índice: la fila medida de mayor n, con ese n en la etiqueta."""
+    found = []
+    for case, structure, pts in groups(rows, "break_even_queries"):
+        chosen = largest_measured(pts)
+        if chosen is None:
+            continue
+        n = chosen["n"]
+        found.append({
+            "case": case,
+            "structure": structure,
+            "n": n,
+            "value": chosen["value"],
+            "label": "%s / %s (n = %s)" % (
+                case_title(case), structure_label(case, structure), format(n, ",")),
+        })
+    return found
+
+
+def query_footer(rows):
+    source = rows[0]["source"] if rows else ""
+    return ("Fuente: %s · SEED = 26 · "
+            "pendiente de log10(tiempo) contra log10(n) · "
+            "marcador hueco = estimado" % source)
+
+
+def breakeven_footer(rows):
+    source = rows[0]["source"] if rows else ""
+    return ("Fuente: %s · fila medida de mayor n · "
+            "construcción / (lineal − índice) por consulta" % source)
 
 
 def _pyplot():
@@ -163,33 +281,49 @@ def style_axes(ax, title, ylabel, log_y=True):
 
 
 def plot_series(ax, pts, color, label, scale=1.0):
+    """Medido = línea sólida y marcador lleno; estimado = punteado y hueco."""
     if not pts:
         return
-    ax.plot(
-        [p["n"] for p in pts],
-        [p["value"] * scale for p in pts],
-        color=color,
-        linewidth=2,
-        marker="o",
-        markersize=6,
-        markeredgecolor=SURFACE,
-        markeredgewidth=1.5,
-        label=label,
-        zorder=3,
-    )
+    measured = [p for p in pts if not p.get("estimated")]
+    estimated = [p for p in pts if p.get("estimated")]
+    if measured:
+        ax.plot(
+            [p["n"] for p in measured],
+            [p["value"] * scale for p in measured],
+            color=color,
+            linewidth=2,
+            marker="o",
+            markersize=6,
+            markeredgecolor=SURFACE,
+            markeredgewidth=1.5,
+            label=label,
+            zorder=3,
+        )
+    if estimated:
+        bridge = measured[-1:] + estimated
+        ax.plot(
+            [p["n"] for p in bridge],
+            [p["value"] * scale for p in bridge],
+            color=color,
+            linewidth=2,
+            linestyle=(0, (3, 2)),
+            zorder=2,
+            label=None if measured else label,
+        )
+        ax.plot(
+            [p["n"] for p in estimated],
+            [p["value"] * scale for p in estimated],
+            linestyle="none",
+            marker="o",
+            markersize=7,
+            markerfacecolor=SURFACE,
+            markeredgecolor=color,
+            markeredgewidth=2,
+            zorder=3,
+        )
 
 
-def footer(fig, rows):
-    source = rows[0]["source"] if rows else ""
-    fig.text(
-        0.01, 0.01,
-        "Fuente: %s · mejor de 5 repeticiones · SEED = 26 · "
-        "pendiente de log10(tiempo) contra log10(n)" % source,
-        fontsize=7.5, color=TEXT_2,
-    )
-
-
-def slide_queries(rows, out_dir=OUT_DIR):
+def build_query_figure(rows):
     grouped = groups(rows, "query_s")
     cases = []
     for case, _structure, _pts in grouped:
@@ -203,25 +337,31 @@ def slide_queries(rows, out_dir=OUT_DIR):
     )
     axes = axes[0]
     for ax, case in zip(axes, cases):
-        style_axes(ax, case, "Milisegundos por consulta")
-        index = 0
+        style_axes(ax, case_title(case), "Milisegundos por consulta")
         for group_case, structure, pts in grouped:
             if group_case != case:
                 continue
             # La escala a milisegundos no cambia la pendiente (es un factor).
             plot_series(
-                ax, pts, PALETTE[index % len(PALETTE)],
+                ax, pts, series_color(structure),
                 query_legend(case, structure, pts), scale=1000,
             )
-            index += 1
         ax.margins(x=0.18)
         ax.legend(frameon=False, fontsize=8, loc="upper left", labelcolor=TEXT_2)
     fig.suptitle(
         "Pendiente medida contra la teórica, en log-log",
         x=0.01, ha="left", fontsize=13, color=TEXT, fontweight="bold",
     )
-    footer(fig, rows)
+    fig.text(0.01, 0.01, query_footer(rows), fontsize=7.5, color=TEXT_2)
     fig.tight_layout(rect=(0, 0.04, 1, 0.92))
+    return fig
+
+
+def slide_queries(rows, out_dir=OUT_DIR):
+    fig = build_query_figure(rows)
+    if fig is None:
+        return None
+    plt = _pyplot()
     os.makedirs(out_dir, exist_ok=True)
     path = os.path.join(out_dir, "slide7_queries.png")
     fig.savefig(path, dpi=180, facecolor=SURFACE)
@@ -229,27 +369,23 @@ def slide_queries(rows, out_dir=OUT_DIR):
     return path
 
 
-def slide_breakeven(rows, out_dir=OUT_DIR):
+def build_breakeven_figure(rows):
+    bars = breakeven_bars(rows)
+    if not bars:
+        return None
     plt = _pyplot()
     fig, ax = plt.subplots(figsize=(8.2, 4.6), facecolor=SURFACE)
     ax.set_facecolor(SURFACE)
-    labels = []
-    values = []
-    # El número que se presenta es el del catálogo completo (n más grande).
-    for case, structure, pts in groups(rows, "break_even_queries"):
-        labels.append("%s / %s" % (case, structure))
-        values.append(pts[-1]["value"])
-    if not labels:
-        plt.close(fig)
-        return None
+    labels = [bar["label"] for bar in bars]
+    values = [bar["value"] for bar in bars]
     positions = list(range(len(labels)))
-    colors = [PALETTE[i % len(PALETTE)] for i in positions]
+    colors = [series_color(bar["structure"]) for bar in bars]
     ax.bar(positions, values, color=colors, width=0.62, zorder=3)
     ax.set_xticks(positions)
     ax.set_xticklabels(labels, color=TEXT_2)
     ax.set_ylabel("Consultas para pagar la construcción", color=TEXT_2, fontsize=9)
     ax.set_title(
-        "Punto de equilibrio en el catálogo completo",
+        BREAKEVEN_TITLE,
         loc="left", fontsize=12, color=TEXT, pad=10, fontweight="semibold",
     )
     ax.tick_params(colors=TEXT_2, labelsize=9, length=0)
@@ -264,13 +400,16 @@ def slide_breakeven(rows, out_dir=OUT_DIR):
                     textcoords="offset points", xytext=(0, 6), ha="center",
                     color=TEXT, fontsize=10)
         i += 1
-    source = rows[0]["source"] if rows else ""
-    fig.text(
-        0.01, 0.01,
-        "Fuente: %s · catálogo completo · construcción / (lineal − índice) por consulta" % source,
-        fontsize=7.5, color=TEXT_2,
-    )
+    fig.text(0.01, 0.01, breakeven_footer(rows), fontsize=7.5, color=TEXT_2)
     fig.tight_layout(rect=(0, 0.05, 1, 1))
+    return fig
+
+
+def slide_breakeven(rows, out_dir=OUT_DIR):
+    fig = build_breakeven_figure(rows)
+    if fig is None:
+        return None
+    plt = _pyplot()
     os.makedirs(out_dir, exist_ok=True)
     path = os.path.join(out_dir, "slide7_breakeven.png")
     fig.savefig(path, dpi=180, facecolor=SURFACE)
