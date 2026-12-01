@@ -50,7 +50,8 @@ El motor carga el Catálogo Nacional de Códigos Postales de Correos de México
 (159{,}527 asentamientos, 31{,}860 CP distintos, 2{,}478 municipios) y responde
 cada tipo de consulta con una estructura propia. Ninguna estructura usa
 \texttt{dict}, \texttt{set}, \texttt{heapq}, \texttt{bisect} ni \texttt{sorted()};
-la biblioteca estándar aparece solo como línea base en el benchmark. Los CP se
+la biblioteca estándar aparece solo como línea base en el benchmark o para
+preparar datos fuera de la medición. Los CP se
 guardan como texto de 5 dígitos para no perder el cero inicial
 (\texttt{"06700"}), y los nombres se comparan con un único \texttt{normalize()}
 (sin acentos, minúsculas, sin espacios de más).
@@ -62,48 +63,29 @@ polinomial, rehash a 0.75, longitud máxima y promedio de cadenas), Trie (primer
 hijo, siguiente hermano) y normalize(). Unos 2--3 párrafos.}
 
 \subsection{Orden, rangos y ranking (Felipe)}
-\textbf{MinHeap.} Arreglo de tamaño fijo que duplica su capacidad, con
-padre $(i-1)/2$ e hijos $2i+1$ y $2i+2$. Guarda pares (prioridad, valor) y
-\emph{solo compara prioridades}, así que el valor puede ser un \texttt{Record} o
-un índice de municipio. Recibe un \texttt{compare} opcional: el mismo heap sirve
-como heap mínimo, heap máximo, base del heap sort, Top-K y el Dijkstra del
-grafo. \texttt{heapify} construye en $O(n)$ bajando desde el último padre.
+\textbf{MinHeap y Top-K.} Arreglo con padre $(i-1)/2$ e hijos $2i+1$, $2i+2$
+que guarda pares (prioridad, valor) y solo compara prioridades, con un
+\texttt{compare} opcional: el mismo heap sirve para heap sort, Top-K y el
+Dijkstra del grafo; \texttt{heapify} construye en $O(n)$. El Top-K es un
+min-heap de tamaño $K$ cuya raíz es el peor de los $K$ mejores: $O(n\log K)$ y
+$O(K)$ de memoria, contra $O(n\log n)$ de ordenar todo. Se cuenta por
+\emph{municipio + estado} (2{,}337 nombres para 2{,}478 municipios) y los
+empates se rompen alfabéticamente.
 
-\textbf{BST de rangos.} Un nodo por CP distinto; los registros que comparten CP
-cuelgan del nodo en una lista enlazada, en el orden del archivo. Con el catálogo
-completo son 31{,}860 nodos para 159{,}527 registros. Todo es iterativo: el
-archivo viene ordenado por CP, así que el BST degenera en una lista de altura
-$n$ y una versión recursiva rebasa el límite de recursión de Python (1{,}000
-niveles). \texttt{range\_query} es un recorrido in-order con pila propia que
-poda: no baja a la izquierda si la clave ya es $\le$ \texttt{low}, no baja a la
-derecha si ya es $\ge$ \texttt{high} y se detiene al pasar \texttt{high}; cuesta
-$O(h+k)$.
+\textbf{BST de rangos.} Un nodo por CP distinto (31{,}860 nodos para 159{,}527
+registros); los registros que comparten CP cuelgan del nodo en una lista
+enlazada. Todo es iterativo: con el archivo ordenado por CP el BST degenera en
+una lista y la recursión de Python (1{,}000 niveles) truena.
+\texttt{range\_query} es un in-order con pila propia que poda las ramas fuera
+del rango: $O(h+k)$.
 
-\textbf{Ordenamiento y multi-clave.} Los tres sorts reciben
-\texttt{compare(a, b)} que regresa $-1$, $0$ o $1$ y devuelven una lista nueva.
-El comparador de municipio y colonia normaliza ambos textos; como normalizar
-cuesta unos 2.5\,$\mu$s, hacerlo en cada una de las $\sim n\log n$
-comparaciones llevaría el merge sort del catálogo de 1\,s a unos 25\,s. Por eso
-\texttt{sort\_by\_municipality\_neighborhood} \emph{decora, ordena y quita la
-decoración}: arma pares (clave normalizada, registro) con $n$ normalizaciones,
-ordena los pares y saca los registros.
-
-\textbf{Estabilidad.} Merge sort e insertion sort son estables (en un empate
-toman primero el elemento de la izquierda); heap sort no, porque las bajadas
-del heap reordenan los empates. Consecuencia práctica: con merge sort, ordenar
-primero por colonia y después por municipio da lo mismo que un solo pase
-multi-clave; con heap sort el segundo pase revuelve el primero y hay que usar un
-solo comparador con las dos claves. Ambas cosas están verificadas en
-\texttt{tests/test\_sorts.py}.
-
-\textbf{Top-K.} Un min-heap de tamaño $K$ cuya raíz es el \emph{peor} de los $K$
-mejores: cada elemento que supera a la raíz la reemplaza. Cuesta $O(n\log K)$ en
-tiempo y $O(K)$ en memoria, contra $O(n\log n)$ y $O(n)$ de ordenar todo. La
-métrica es ``municipios con más colonias'' y la clave es
-\emph{municipio + estado}: el catálogo tiene 2{,}337 nombres para 2{,}478
-municipios (Benito Juárez existe en varios estados) y contar por nombre los
-mezclaría. Los empates se rompen alfabéticamente para que el resultado sea el
-mismo en cada corrida.
+\textbf{Sorts, multi-clave y estabilidad.} Los tres sorts reciben
+\texttt{compare(a, b)} ($-1$, $0$, $1$) y devuelven una lista nueva. Normalizar
+en cada comparación llevaría el merge sort de 1 a 25\,s, así que se
+\emph{decora}: $n$ normalizaciones, ordenar los pares y quitar la clave. Merge
+e insertion sort son estables; heap sort no, así que la multi-clave va en un
+solo comparador y no en pases sucesivos (verificado en
+\texttt{tests/test\_sorts.py}).
 
 \subsection{Grafo e historial (Gabriel)}
 \porescribir{Gabriel}{Qué es un nodo y qué es una arista, y por qué (oficina
@@ -162,63 +144,57 @@ equilibrio: cuántas consultas paga la construcción de cada índice.}
 \subsection{Rangos: BST y AVL contra filtro lineal (Felipe)}
 \begin{figure}[H]
 \centering
-\includegraphics[width=\textwidth]{figuras/bst_vs_avl.png}
+\includegraphics[width=0.8\textwidth]{figuras/bst_vs_avl.png}
 \caption{CP insertados en el orden del archivo. Línea punteada y marcador hueco: estimado.}
 \end{figure}
 
 \begin{table}[H]
 \centering\small
-\begin{tabular}{@{}r rr rr rrr@{}}
+\begin{tabular}{@{}r rr rrr@{}}
 \toprule
-& \multicolumn{2}{c}{Altura} & \multicolumn{2}{c}{Construcción} & \multicolumn{3}{c}{Un rango de 300 CP (ms)} \\
-\cmidrule(lr){2-3}\cmidrule(lr){4-5}\cmidrule(l){6-8}
-$n$ & BST & AVL & BST & AVL & BST & AVL & Lineal \\
+& \multicolumn{2}{c}{Altura} & \multicolumn{3}{c}{Un rango de 300 CP (ms)} \\
+\cmidrule(lr){2-3}\cmidrule(l){4-6}
+$n$ & BST & AVL & BST & AVL & Lineal \\
 \midrule
-1{,}000   & 720              & 10 & 0.04\,s & 0.006\,s & 0.17 & 0.02 & 0.06 \\
-10{,}000  & 2{,}986          & 12 & 2.0\,s  & 0.05\,s  & 0.81 & 0.07 & 0.58 \\
-50{,}000  & 8{,}221$^*$      & 14 & 28\,s$^*$  & 0.27\,s & 2.2$^*$ & 0.13 & 3.3 \\
-159{,}527 & 31{,}860$^*$     & 15 & 277\,s$^*$ & 1.0\,s  & 8.7$^*$ & 0.13 & 11.4 \\
+1{,}000   & 720          & 10 & 0.17    & 0.02 & 0.06 \\
+10{,}000  & 2{,}986      & 12 & 0.81    & 0.07 & 0.58 \\
+50{,}000  & 8{,}221$^*$  & 14 & 2.2$^*$ & 0.13 & 3.3 \\
+159{,}527 & 31{,}860$^*$ & 15 & 8.7$^*$ & 0.13 & 11.4 \\
 \bottomrule
-\multicolumn{8}{@{}l}{\footnotesize Consulta: promedio de 100 rangos al azar. $^*$ Estimado a partir de las comparaciones exactas.}
+\multicolumn{6}{@{}l}{\footnotesize Promedio de 100 rangos al azar. $^*$ Estimado con las comparaciones exactas.}
 \end{tabular}
 \end{table}
 
-Con 1{,}000 registros el filtro lineal le gana al BST y el AVL apenas es
-2.7$\times$ más rápido: con pocos datos el índice no se paga. Con el catálogo
-completo el AVL responde un rango 89$\times$ más rápido que el filtro lineal
-(0.13 contra 11.4\,ms) y su consulta casi no crece con $n$, como predice
-$O(\log u + k)$. El BST degenerado se comporta como una lista: su consulta crece
-igual que la fuerza bruta.
+Con 1{,}000 registros el índice no se paga: el filtro lineal le gana al BST y
+el AVL apenas es 2.7$\times$ más rápido. Con el catálogo completo el AVL
+responde 89$\times$ más rápido que el filtro (0.13 contra 11.4\,ms) y casi no
+crece con $n$, como predice $O(\log u + k)$; el BST degenerado crece como la
+fuerza bruta.
 
 \subsection{Ordenamiento y Top-K (Felipe)}
 \begin{figure}[H]
 \centering
-\includegraphics[width=\textwidth]{figuras/sorts_top_k.png}
+\includegraphics[width=0.8\textwidth]{figuras/sorts_top_k.png}
 \caption{Izquierda: ordenar por municipio y colonia normalizados, datos revueltos. Derecha: Top-10.}
 \end{figure}
 
-Ordenar el catálogo completo revuelto toma 1.2\,s con merge sort y 2.6\,s con
-heap sort; insertion sort tardaría unos 26 minutos (6.0\,s medidos con 10{,}000).
-En escala log-log las rectas de merge y heap sort tienen pendiente cercana a 1
-($n\log n$) y la de insertion sort cercana a 2 ($n^2$). El Top-10 sobre 159{,}527
-elementos toma 49\,ms con el heap contra 1.1\,s ordenando todo (23$\times$); sobre
-los 2{,}478 municipios reales, 1.1 contra 9.3\,ms. La ventaja crece con $n$
-porque $\log K$ es fijo y $\log n$ no.
+Ordenar el catálogo revuelto toma 1.2\,s con merge sort y 2.6\,s con heap sort;
+insertion sort tardaría unos 26 minutos (6.0\,s medidos con 10{,}000). En
+log-log, merge y heap sort tienen pendiente $\approx 1$ y insertion sort
+$\approx 2$. El Top-10 sobre 159{,}527 pares toma 49\,ms con el heap contra
+1.1\,s ordenando todo (23$\times$); sobre los 2{,}478 municipios reales, 1.1
+contra 9.3\,ms. La ventaja crece con $n$ porque $\log K$ es fijo.
 
 % ====================================================================
 \section{Boosters}
 % ====================================================================
 \subsection{Árbol AVL contra BST con entrada ordenada (Felipe)}
-Cada nodo guarda su altura; al insertar se baja como en un BST guardando el
-camino en una pila y al subir se recalcula la altura y, si el factor de balance
-llega a $\pm2$, se aplica la rotación que corresponde: LL (rotar a la derecha),
-RR (a la izquierda), LR (izquierda en el hijo y derecha en el nodo) o RL. La
-subida se detiene en cuanto un nodo no rota ni cambia de altura. Con los CP
-ordenados casi cada inserción provoca una rotación (31{,}845 rotaciones para
-31{,}860 CP), y aun así construir el AVL cuesta 1\,s y 2.2 millones de
-comparaciones, contra 2{,}482 millones (unos 277\,s) del BST. La altura queda en
-15, dentro de la cota $1.44\log_2(u+2) \approx 21.5$. El AVL usa 10.5\,MB al
-construirse con el catálogo completo.
+Cada nodo guarda su altura; al insertar se baja guardando el camino en una pila
+y al subir, si el balance llega a $\pm2$, se rota: LL, RR, LR o RL. La subida
+para en cuanto un nodo no rota ni cambia de altura. Con los CP ordenados hay
+31{,}845 rotaciones para 31{,}860 CP, y aun así construir el AVL cuesta 1\,s
+(2.2 millones de comparaciones) contra unos 277\,s del BST (2{,}482 millones).
+Altura 15, dentro de la cota $1.44\log_2(u+2) \approx 21.5$; 10.5\,MB.
 
 \subsection{Fuzzy search (Román)}
 \porescribir{Román}{Levenshtein podado con el trie: una fila de la matriz por
