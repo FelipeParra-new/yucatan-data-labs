@@ -323,24 +323,70 @@ class TestChartsPng(unittest.TestCase):
         plt = charts._pyplot()
         plt.close(fig)
 
-    def test_range_legend_does_not_cover_the_bst(self):
-        rows = [
-            _row("range", "BST", 1_000, "query_s", 8.0),
-            _row("range", "BST", 100_000, "query_s", 9.0),
-            _row("range", "linear", 1_000, "query_s", 0.05),
-            _row("range", "linear", 100_000, "query_s", 0.5),
-        ]
+    def test_range_legend_sits_below_the_panel(self):
+        # Cuatro tamaños: dentro del eje la leyenda cae sobre el AVL.
+        sizes = (1_000, 10_000, 50_000, 159_527)
+        rows = []
+        for n in sizes:
+            rows.append(_row("exact_search", "hash", n, "query_s", 0.001))
+            rows.append(_row("range", "AVL", n, "query_s", 0.002))
+            rows.append(_row("range", "BST", n, "query_s", 0.004 + n / 1_000_000))
+            rows.append(_row("range", "linear", n, "query_s", 0.00005 * n))
         fig = build_query_figure(rows)
-        ax = fig.axes[0]
-        legend = ax.get_legend()
-        # 4 es el código de Matplotlib para lower right.
-        self.assertIn(legend._loc, ("lower right", 4))
+        range_ax = next(
+            ax for ax in fig.axes if ax.get_title(loc="left") == "Consulta de rango")
+        other = next(
+            ax for ax in fig.axes
+            if ax.get_title(loc="left") == "Búsqueda exacta por CP")
+        # 2 es el código de Matplotlib para upper left.
+        self.assertIn(other.get_legend()._loc, ("upper left", 2))
+        legend = range_ax.get_legend()
         fig.canvas.draw()
-        box = legend.get_window_extent(fig.canvas.get_renderer())
-        for line in ax.get_lines():
-            if not line.get_label().startswith("BST"):
+        renderer = fig.canvas.get_renderer()
+        legend_box = legend.get_window_extent(renderer)
+        axes_box = range_ax.get_window_extent(renderer)
+        xlabel_box = range_ax.xaxis.label.get_window_extent(renderer)
+        self.assertLess(legend_box.y1, axes_box.y0)
+        self.assertLess(legend_box.y1, xlabel_box.y0)
+        self.assertFalse(legend_box.overlaps(xlabel_box))
+        self.assertGreater(legend_box.x1, axes_box.x0)
+        self.assertLess(legend_box.x0, axes_box.x1)
+        figure_box = fig.bbox
+        self.assertGreaterEqual(legend_box.y0, figure_box.y0)
+        self.assertLessEqual(legend_box.y1, figure_box.y1)
+        for line in range_ax.get_lines():
+            if not line.get_label().startswith("AVL"):
                 continue
-            for x, y in ax.transData.transform(line.get_xydata()):
-                self.assertFalse(box.contains(x, y))
+            for x, y in range_ax.transData.transform(line.get_xydata()):
+                self.assertFalse(legend_box.contains(x, y))
+        plt = charts._pyplot()
+        plt.close(fig)
+
+    def test_breakeven_log_scale_draws_points_not_bars(self):
+        # En log la altura de una barra no es el valor: se dibuja el punto.
+        rows = [
+            _row("exact_search", "hash", 1_000, "break_even_queries", 64),
+            _row("exact_search", "avl", 1_000, "break_even_queries", 187),
+            _row("fuzzy_d1", "trie_pruned", 1_000, "break_even_queries", 0.2),
+            _row("fuzzy_d2", "trie_pruned", 1_000, "break_even_queries", 0.3),
+        ]
+        fig = build_breakeven_figure(rows)
+        ax = fig.axes[0]
+        self.assertEqual(ax.get_yscale(), "log")
+        self.assertEqual(list(ax.patches), [])
+        self.assertEqual(len(ax.containers), 0)
+        marked = [
+            line for line in ax.get_lines()
+            if line.get_marker() == "o" and line.get_linestyle() in ("None", "none")
+        ]
+        self.assertEqual(len(marked), 4)
+        got = sorted(float(line.get_ydata()[0]) for line in marked)
+        for got_y, expected in zip(got, (0.2, 0.3, 64.0, 187.0)):
+            self.assertAlmostEqual(got_y, expected)
+        notes = [text.get_text() for text in ax.texts]
+        self.assertIn("0.2", notes)
+        self.assertIn("0.3", notes)
+        self.assertIn("64", notes)
+        self.assertIn("187", notes)
         plt = charts._pyplot()
         plt.close(fig)

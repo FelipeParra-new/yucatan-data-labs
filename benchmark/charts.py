@@ -127,7 +127,7 @@ def slope(points):
 
 
 def format_bar_value(value):
-    """Consultas de la barra: enteras desde 10; abajo, un decimal.
+    """Consultas escritas junto al punto: enteras desde 10; abajo, un decimal.
 
     ``%.0f`` vuelve 0 a 0.2 y 0.3, que es lo que da el fuzzy.
     """
@@ -249,7 +249,11 @@ def breakeven_label(case, structure, n):
 
 
 def breakeven_bars(rows):
-    """Una barra por índice: la fila medida de mayor n, con ese n en la etiqueta."""
+    """Un punto por índice: la fila medida de mayor n, con ese n en la etiqueta.
+
+    En la figura no hay barras. En escala logarítmica su altura no parte de
+    cero, así que no es proporcional al valor.
+    """
     found = []
     for case, structure, pts in groups(rows, "break_even_queries"):
         chosen = largest_measured(pts)
@@ -362,8 +366,11 @@ def build_query_figure(rows):
         return None
     plt = _pyplot()
     nrows, ncols = _panel_grid(len(cases))
+    # La leyenda del rango va debajo del panel: una pulgada extra para que
+    # el eje no se encoja respecto a los otros.
+    extra = 1.0 if "range" in cases else 0.0
     fig, axes = plt.subplots(
-        nrows, ncols, figsize=(4.4 * ncols, 3.8 * nrows),
+        nrows, ncols, figsize=(4.4 * ncols, 3.8 * nrows + extra),
         facecolor=SURFACE, squeeze=False,
     )
     flat = []
@@ -383,9 +390,19 @@ def build_query_figure(rows):
                 query_legend(case, structure, pts), scale=1000,
             )
         ax.margins(x=0.18)
-        # En el rango la leyenda en upper left cae encima del BST.
-        loc = "lower right" if case == "range" else "upper left"
-        ax.legend(frameon=False, fontsize=8, loc=loc, labelcolor=TEXT_2)
+        if case == "range":
+            # Con cuatro tamaños, dentro del eje la leyenda tapa la línea del AVL.
+            # El desplazamiento va en puntos, no en fracción del eje: tight_layout
+            # encoge el eje y una fracción vuelve a caer sobre «Registros (n)».
+            from matplotlib.transforms import ScaledTranslation
+            below = ScaledTranslation(0, -44 / 72, fig.dpi_scale_trans)
+            ax.legend(
+                frameon=False, fontsize=8, labelcolor=TEXT_2,
+                loc="upper center", bbox_to_anchor=(0.5, 0),
+                bbox_transform=ax.transAxes + below, borderaxespad=0,
+            )
+        else:
+            ax.legend(frameon=False, fontsize=8, loc="upper left", labelcolor=TEXT_2)
     fig.suptitle(
         "Pendiente medida contra la teórica, en log-log",
         x=0.01, ha="left", fontsize=13, color=TEXT, fontweight="bold",
@@ -418,12 +435,11 @@ def build_breakeven_figure(rows):
     values = [bar["value"] for bar in bars]
     positions = list(range(len(labels)))
     colors = [series_color(bar["structure"]) for bar in bars]
-    ax.bar(positions, values, color=colors, width=0.62, zorder=3)
     ax.set_xticks(positions)
     # Dos líneas y rotadas: en horizontal se enciman y no se leen.
     ax.set_xticklabels(labels, color=TEXT_2, rotation=30, ha="right")
     if min(values) > 0:
-        # De 0.2 a cientos la escala lineal esconde las barras del fuzzy.
+        # De 0.2 a cientos la escala lineal esconde el fuzzy.
         ax.set_yscale("log")
     ax.set_ylabel("Consultas para pagar la construcción", color=TEXT_2, fontsize=9)
     ax.set_title(
@@ -436,10 +452,18 @@ def build_breakeven_figure(rows):
         ax.spines[side].set_visible(False)
     for side in ("left", "bottom"):
         ax.spines[side].set_color(GRID)
+    # En log la barra arranca en el mínimo del eje, no en 0: el punto sí está
+    # a la altura del valor, y el número escrito lo dice.
     i = 0
     while i < len(values):
+        ax.plot(
+            [positions[i]], [values[i]],
+            linestyle="none", marker="o", markersize=9,
+            color=colors[i], markeredgecolor=SURFACE, markeredgewidth=1.5,
+            zorder=3,
+        )
         ax.annotate(format_bar_value(values[i]), (positions[i], values[i]),
-                    textcoords="offset points", xytext=(0, 6), ha="center",
+                    textcoords="offset points", xytext=(0, 8), ha="center",
                     color=TEXT, fontsize=10)
         i += 1
     fig.text(0.01, 0.01, breakeven_footer(rows), fontsize=7.5, color=TEXT_2)
