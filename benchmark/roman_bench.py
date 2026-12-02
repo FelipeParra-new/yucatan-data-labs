@@ -59,7 +59,7 @@ PREFIX_LENGTH = 3
 K = 10
 FUZZY_TOLERANCES = (1, 2)
 FUZZY_QUERIES = 20
-FUZZY_SCAN_QUERIES = 2       # cada consulta lineal cuesta ~2.5 s con todo el catálogo
+FUZZY_SCAN_QUERIES = 2       # cada consulta lineal cuesta ~8 s con todo el catálogo
 RESULTS_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "results", "roman.csv")
 FIELDS = ("case", "structure", "n", "metric", "value", "estimated", "source")
 
@@ -119,24 +119,39 @@ def pick_cps(rows, count, rng):
 
 
 def pick_prefixes(names, count, rng):
-    out = []
-    while len(out) < count:
-        name = names[rng.randrange(len(names))]
-        # No terminan en espacio: el trie normaliza el prefijo (le quita los
-        # espacios de los extremos) y la línea base compara el texto tal cual.
+    """`count` prefijos de PREFIX_LENGTH letras tomados de nombres al azar.
+
+    Primero se juntan los nombres elegibles (una pasada, O(n)) y luego se
+    sortea entre ellos: si no hay ninguno regresa [] en vez de quedarse en un
+    ciclo sin fin (datos sucios en la ronda sorpresa). No terminan en
+    espacio: el trie normaliza el prefijo (le quita los espacios de los
+    extremos) y la línea base compara el texto tal cual."""
+    eligible = []
+    for name in names:
         if len(name) >= PREFIX_LENGTH and name[PREFIX_LENGTH - 1] != " ":
-            out.append(name[:PREFIX_LENGTH])
+            eligible.append(name)
+    out = []
+    if not eligible:
+        return out
+    while len(out) < count:
+        out.append(eligible[rng.randrange(len(eligible))][:PREFIX_LENGTH])
     return out
 
 
 def pick_typos(names, count, rng):
-    """Nombres reales con una letra cambiada: lo que escribiría un usuario."""
-    out = []
-    while len(out) < count:
-        name = names[rng.randrange(len(names))]
+    """Nombres reales con una letra cambiada: lo que escribiría un usuario.
+    [] si ningún nombre tiene 5 letras o más (mismo motivo que arriba)."""
+    eligible = []
+    for name in names:
         if len(name) >= 5:
-            pos = rng.randrange(len(name))
-            out.append(name[:pos] + "x" + name[pos + 1:])
+            eligible.append(name)
+    out = []
+    if not eligible:
+        return out
+    while len(out) < count:
+        name = eligible[rng.randrange(len(eligible))]
+        pos = rng.randrange(len(name))
+        out.append(name[:pos] + "x" + name[pos + 1:])
     return out
 
 
@@ -189,8 +204,11 @@ def bench_exact(rows, n, repeats, rng, add):
     add("exact_search", "hash", n, "distinct_keys", table.size())
 
 
-def bench_autocomplete(rows, names, n, repeats, rng, trie, add):
+def bench_autocomplete(rows, names, n, repeats, rng, trie, add, log=print):
     prefixes = pick_prefixes(names, AUTOCOMPLETE_QUERIES, rng)
+    if not prefixes:
+        log("   aviso: ningún nombre tiene %d letras; se salta autocompletar (n = %d)" % (PREFIX_LENGTH, n))
+        return
     linear_prefixes = prefixes[:AUTOCOMPLETE_LINEAR_QUERIES]
 
     # Verificación: mismas colonias (el trie las da en orden alfabético y la
@@ -213,15 +231,19 @@ def bench_autocomplete(rows, names, n, repeats, rng, trie, add):
         best_time(run_linear, repeats) / len(linear_prefixes))
 
 
-def bench_fuzzy(rows, names, n, repeats, rng, trie, add):
+def bench_fuzzy(rows, names, n, repeats, rng, trie, add, log=print):
     typos = pick_typos(names, FUZZY_QUERIES, rng)
+    if not typos:
+        log("   aviso: ningún nombre tiene 5 letras o más; se salta fuzzy (n = %d)" % n)
+        return
+    checked = min(5, len(typos))
     scan_typos = typos[:FUZZY_SCAN_QUERIES]
     for tol in FUZZY_TOLERANCES:
         case = "fuzzy_d%d" % tol
 
         # Verificación y fracción de nodos visitados.
         visited = 0
-        for q in typos[:5]:
+        for q in typos[:checked]:
             stats = FuzzyStats()
             pruned = fuzzy_search(trie, q, tol, stats=stats)
             visited += stats.visited
@@ -239,7 +261,7 @@ def bench_fuzzy(rows, names, n, repeats, rng, trie, add):
 
         add(case, "trie_pruned", n, "query_s", best_time(run_trie, repeats) / len(typos))
         add(case, "trie_pruned", n, "visited_fraction",
-            visited / (5 * trie.node_count()))
+            visited / (checked * trie.node_count()))
         scan_repeats = repeats if n <= 10_000 else 1
         add(case, "linear", n, "query_s",
             best_time(run_scan, scan_repeats) / len(scan_typos))
@@ -274,7 +296,8 @@ def run(sizes=SIZES, repeats=REPEATS, records=None, source=None, log=print):
 
     path = data_source.DATA_PATH
     if os.path.exists(path):
-        add("build", "load_records", len(records), "build_s",
+        loaded = load_records(path, None)      # n real del catálogo, no el de la fuente
+        add("build", "load_records", len(loaded), "build_s",
             best_time(lambda: load_records(path, None), min(repeats, 3)))
 
     for size in sizes:
@@ -287,8 +310,8 @@ def run(sizes=SIZES, repeats=REPEATS, records=None, source=None, log=print):
         bench_build(rows, n, repeats, add)
         trie = build_trie(rows)
         bench_exact(rows, n, repeats, rng, add)
-        bench_autocomplete(rows, names, n, repeats, rng, trie, add)
-        bench_fuzzy(rows, names, n, repeats, rng, trie, add)
+        bench_autocomplete(rows, names, n, repeats, rng, trie, add, log)
+        bench_fuzzy(rows, names, n, repeats, rng, trie, add, log)
         log("   listo en %.1f s" % (time.perf_counter() - t0))
     return results
 
