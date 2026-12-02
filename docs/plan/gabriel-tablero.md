@@ -79,7 +79,7 @@ Fuente única de estado para las dos herramientas. Al empezar, lee tu carril; al
 
 - Resuelto: `HashTable.delete(key)` en main (PR #5). `put` sigue agregando a la lista de la clave: el LRU reemplaza con `delete` y luego `put`.
 - Resuelto: `engine.py` en main (PR #9). CU-7 ya puede usar el Engine.
-- En revisión: el ciclo de `pick_prefixes` y `pick_typos` lo arregla Román en el PR #13 (también la (c) de abajo y el comentario de ~8 s). Verificado por Claude Code; falta que Gabriel apruebe y que se una antes de la congelación (miércoles 2, 12:00).
+- Aprobado (1 dic): el ciclo de `pick_prefixes` y `pick_typos` lo arregla Román en el PR #13 (también la (c) de abajo y el comentario de ~8 s). Falta que se una antes de la congelación (miércoles 2, 12:00).
 - Decidido: van al PR siguiente al #12, no antes de la congelación (ninguno cambia las cifras de la corrida oficial): (b) `bench.py:102` (Claude Code): con `--no-felipe` desaparece sin aviso el equilibrio de exact_search/avl (su `build_s` es de range/AVL). (c) `roman_bench.py:278` (Román): con registros sintéticos mide `load_records` del catálogo completo y lo guarda con n = len(records); en la corrida oficial n sí coincide. Menores: `format_queries` imprime «0.0» bajo 0.05 (`bench.py:169`); la fuente se imprime dos veces y el comentario de `bench.py:140` dice lo contrario; el fuzzy lineal de 1 corrida no queda marcado en el CSV y su umbral está copiado de `roman_bench.py:243`; `roman_bench.py:26` dice ~8 s por consulta y la l. 62, ~2.5 s. El de `--no-felipe` va también a límites del arnés en el reporte.
 - Pendiente con Felipe: el reporte da 7 páginas con los recuadros de Román y Gabriel vacíos (máximo 6); el `CLAUDE.md` da ~1.5 por pilar. Hay que recortar antes de llenar CU-6.
 
