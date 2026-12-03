@@ -112,7 +112,8 @@ valen por igual. El peso es el valor absoluto de la diferencia entre sus CP
 medianos, y el mediano es la mediana baja de los CP distintos del municipio.
 El supuesto es que códigos cercanos corresponden a lugares cercanos. No es
 una distancia en kilómetros: entre estados deja de servir, porque las dos
-primeras cifras del CP dependen del estado.
+primeras cifras del CP dependen del estado. Con el catálogo completo, el grafo
+tiene 2{,}478 nodos y 14{,}241 aristas.
 
 La lista de adyacencia no usa \texttt{dict}. Un \texttt{DynamicArray} guarda
 un objeto por nodo y ese objeto encabeza la lista enlazada de aristas; el
@@ -196,13 +197,6 @@ Fuzzy, $d=2$$^{b}$ & Trie podado & 31\,ms & 8.4\,s & 270 & 0.2 \\
 $^{a}$~Línea base con corte en $k$: el equilibrio es cota superior.
 $^{b}$~Lineal de 1 corrida de 2 consultas, por costo.}
 \end{table}
-
-\begin{figure}[!tb]
-\centering
-\includegraphics[width=0.75\textwidth]{figuras/slide7_breakeven.png}
-\caption{Consultas que pagan la construcción de cada índice, en la fila medida
-de mayor $n$ (escala log).}
-\end{figure}
 
 \subsection{Rangos: BST y AVL contra filtro lineal (Felipe)}
 \begin{figure}[H]
@@ -292,6 +286,10 @@ Uniforme  & 0.02\,\% & 0.26\,\% & 2.86\,\% \\
 \end{tabular}
 \end{table}
 
+Con 1{,}000 entradas, el 3\,\% de los CP, el caché atiende 7 de cada 10
+consultas del tráfico sesgado y solo 3 de cada 100 del uniforme: el LRU sirve
+cuando pocas claves concentran las consultas.
+
 % ====================================================================
 \section{Ronda sorpresa}
 % ====================================================================
@@ -323,7 +321,8 @@ líneas.}
   \item \textbf{Historial, grafo y \texttt{None}.} El historial no tiene tope.
         Quedan 28 municipios aislados, y el peso entre estados no es una
         distancia real. \texttt{None} no distingue una consulta mal escrita de
-        una ruta sin camino.
+        una ruta sin camino. Siguiente versión: historial con tope y un resultado
+        que diga por qué no hubo respuesta.
 \end{itemize}
 
 % ====================================================================
