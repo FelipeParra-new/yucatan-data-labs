@@ -5,7 +5,12 @@
 \documentclass[11pt]{article}
 \usepackage{upyreporte}
 \usepackage{amsmath}
+\usepackage{longtable}
 \captionsetup[figure]{name=Figura}
+% Menos aire en títulos y alrededor de figuras y tablas, para caber en 6 páginas.
+\titlespacing*{\section}{0pt}{1.4em}{0.4em}
+\titlespacing*{\subsection}{0pt}{1.1em}{0.4em}
+\setlength{\intextsep}{8pt plus 2pt minus 2pt}
 
 % Las secciones son del reporte, no ejercicios.
 \makeatletter
@@ -57,10 +62,22 @@ guardan como texto de 5 dígitos para no perder el cero inicial
 (sin acentos, minúsculas, sin espacios de más).
 
 \subsection{Almacenamiento e índices de búsqueda (Román)}
-\porescribir{Román}{DynamicArray (por qué arreglo y no lista enlazada), Record y
-load\_records (filas mal formadas, LoadReport), HashTable (encadenamiento, hash
-polinomial, rehash a 0.75, longitud máxima y promedio de cadenas), Trie (primer
-hijo, siguiente hermano) y normalize(). Unos 2--3 párrafos.}
+\textbf{DynamicArray.} Arreglo de tamaño fijo (\texttt{[None] * cap}) que
+duplica su capacidad y copia a mano al llenarse: \texttt{append} es $O(1)$
+amortizado y el acceso por índice $O(1)$, cosa que una lista enlazada no da y que
+los sorts y \texttt{heapify} necesitan. \textbf{Record y load\_records.} Leen en
+latin-1, ubican el encabezado y toman cada columna por nombre; las filas mal
+formadas se cuentan en un \texttt{LoadReport} en vez de detener la carga, y el CP
+se completa a 5 dígitos. \textbf{HashTable.} Encadenamiento separado: un nodo por
+clave que guarda la lista de sus valores (un CP con varias colonias), hash
+polinomial ($h \leftarrow 31h + c$ módulo $2^{31}-1$) y rehash al duplicar cuando
+la carga pasa de 0.75. Con los 31{,}860 CP la carga es 0.49 y las cadenas miden
+1.46 en promedio y 6 como máximo. \textbf{Trie.} Cada nodo guarda su primer hijo
+y su siguiente hermano, con los hermanos en orden alfabético: autocompletar sale
+ordenado sin ordenar y el nodo no reserva un arreglo por letra. Se recorre con
+una pila explícita y se corta al juntar $k$ resultados. \textbf{normalize()}
+pasa a minúsculas, quita acentos y espacios de más antes de insertar y de
+consultar, así que ``Mérida'' y ``merida'' son la misma ruta.
 
 \subsection{Orden, rangos y ranking (Felipe)}
 \textbf{MinHeap y Top-K.} Arreglo con padre $(i-1)/2$ e hijos $2i+1$, $2i+2$
@@ -116,26 +133,22 @@ del lote sigue.
 % ====================================================================
 $n$ = registros, $u$ = CP distintos, $h$ = altura del árbol, $k$ = resultados,
 $m$ = largo del texto, $K$ = tamaño del Top-K, $V$/$E$ = nodos/aristas del
-grafo. Las filas marcadas con $^\dagger$ las confirma su dueño.
+grafo.
 
 \begin{table}[H]
-\centering\small
+\centering\footnotesize\setlength{\tabcolsep}{4pt}
 \begin{tabularx}{\textwidth}{@{}l l X l@{}}
 \toprule
 Estructura & Operación & Tiempo & Memoria \\
 \midrule
-DynamicArray$^\dagger$ & append / get$(i)$ & $O(1)$ amortizado / $O(1)$ & $O(n)$ \\
-HashTable$^\dagger$ & put / get por CP & $O(1)$ promedio, $O(n)$ peor caso & $O(n)$ \\
-Trie$^\dagger$ & insert / autocomplete & $O(m)$ / $O(m + \text{nodos recorridos})$ & $O(\sum m)$ \\
-BST & insert / range\_query & $O(h)$ / $O(h+k)$; $h = u$ con CP ordenados & $O(n)$ \\
-AVL & insert / range\_query & $O(\log u)$ / $O(\log u + k)$ & $O(n)$ \\
-MinHeap & push / pop / heapify & $O(\log n)$ / $O(\log n)$ / $O(n)$ & $O(n)$ \\
-Insertion sort & ordenar & $O(n^2)$; $O(n)$ si ya viene ordenado & $O(1)$ extra \\
-Merge sort & ordenar & $O(n\log n)$ & $O(n)$ extra \\
-Heap sort & ordenar & $O(n\log n)$ & $O(n)$ (el heap) \\
-Top-K con heap & los $K$ mayores & $O(n\log K)$ & $O(K)$ \\
+DynamicArray / HashTable & append, get$(i)$ / put, get & $O(1)$ amortizado / $O(1)$ promedio, $O(n)$ peor caso & $O(n)$ \\
+Trie & insert / autocomplete & $O(m\sigma)$ ($\sigma$ hermanos por nivel) / $O(m + \text{nodos recorridos})$ & $O(\sum m)$ \\
+Fuzzy (trie podado) & tolerancia $d$ & $O(\text{nodos visitados}\cdot m_q)$; peor caso todo el trie & $O(\text{prof.}\cdot m_q)$ \\
+BST / AVL & insert, range\_query & $O(h)$, $O(h+k)$; $h = u$ (BST con CP ordenados), $h = O(\log u)$ (AVL) & $O(n)$ \\
+MinHeap / Top-K & push, pop / heapify / $K$ mayores & $O(\log n)$ / $O(n)$ / $O(n\log K)$ & $O(n)$ / $O(K)$ \\
+Insertion / merge / heap sort & ordenar & $O(n^2)$ ($O(n)$ ya ordenado) / $O(n\log n)$ / $O(n\log n)$ & $O(1)$ / $O(n)$ / $O(n)$ \\
 Grafo & BFS / Dijkstra & $O(V+E)$ / $O((V+E)\log V)$ & $O(V+E)$ \\
-Historial & run / undo / redo / enqueue & $O(1)$ cada una & $O(\text{consultas})$ \\
+Historial & run, undo, redo, enqueue & $O(1)$ cada una & $O(\text{consultas})$ \\
 Fuerza bruta & cualquier consulta & $O(n)$ por consulta & --- \\
 \bottomrule
 \end{tabularx}
@@ -147,46 +160,54 @@ Fuerza bruta & cualquier consulta & $O(n)$ por consulta & --- \\
 \textbf{Método.} Se mide con $n$ = 1{,}000, 10{,}000, 50{,}000 y el catálogo
 completo (159{,}527), tomando los primeros $n$ registros del archivo. Cada
 tiempo es el \emph{mejor} de 5 repeticiones con el recolector de basura
-apagado, como hace \texttt{timeit}: el ruido del sistema solo puede sumar
-tiempo. Las consultas son las mismas para todos (\texttt{SEED = 26}). La memoria
-se mide aparte con \texttt{tracemalloc}. Lo cuadrático no se mide completo: el
+apagado; las consultas son las mismas para todos (\texttt{SEED = 26}) y la
+memoria se mide con \texttt{tracemalloc}. Lo cuadrático no se mide completo: el
 BST degenerado se estima con sus comparaciones exactas (el CP número $j$ cuesta
 $j$ comparaciones) por el costo medido de cada una, e insertion sort se mide
 hasta 10{,}000 y arriba se estima con $t(n) = t(10^4)\,(n/10^4)^2$.
 
-El arnés llama, con los mismos registros, tamaños y repeticiones, a los
-\texttt{run()} de Felipe, de Román y del LRU, y junta todo en un CSV largo,
-una fila por medición. La corrida oficial es una sola, sobre \texttt{main};
-su SHA es [corrida oficial]. La búsqueda exacta mide la tabla hash contra
-el recorrido lineal, y el autocompletar mide el trie contra un recorrido que
-corta al juntar $k$ resultados, así que la ventaja medida del trie es una
-cota inferior. El punto de equilibrio es la construcción dividida entre
-(consulta lineal $-$ consulta con índice), tomada en el mismo $n$.
+El arnés llama a los \texttt{run()} de Felipe y de Román con los mismos
+registros, tamaños y repeticiones, y al del LRU con los mismos registros y
+tamaños: su tasa es determinista, porque la semilla fija la corriente, así que
+no se repite. Junta todo en un CSV largo, una fila por medición. La corrida
+oficial es una sola, sobre \texttt{main} (\texttt{db336af}; el código medido es
+el de \texttt{698be4a}), en una laptop con un AMD A9-9425 de 2 núcleos y
+Python 3.14. La búsqueda exacta mide la tabla hash contra el recorrido lineal,
+y el autocompletar mide el trie contra un recorrido que corta al juntar $k$
+resultados, así que la ventaja medida del trie es una cota inferior. El punto
+de equilibrio es la construcción dividida entre (consulta lineal $-$ consulta
+con índice), tomada en el mismo $n$.
 
-\begin{figure}[H]
+\begin{table}[H]
+\centering\footnotesize
+\begin{tabular}{@{}llrrrr@{}}
+\toprule
+Caso & Índice & Con índice & Lineal & Veces & Equilibrio \\
+\midrule
+Búsqueda exacta & Tabla hash & 2.6\,µs & 13.2\,ms & 5{,}086 & 18 \\
+Búsqueda exacta & AVL & 5.0\,µs & 13.2\,ms & 2{,}644 & 85 \\
+Rango & AVL & 0.18\,ms & 16.9\,ms & 92 & 67 \\
+Autocompletar$^{a}$ & Trie & 19\,µs & 1.6\,ms & 85 & 1{,}139 \\
+Fuzzy, $d=1$$^{b}$ & Trie podado & 6.1\,ms & 8.2\,s & 1{,}347 & 0.2 \\
+Fuzzy, $d=2$$^{b}$ & Trie podado & 31\,ms & 8.4\,s & 270 & 0.2 \\
+\bottomrule
+\end{tabular}
+\caption{Catálogo completo ($n$ = 159{,}527), tiempo por consulta.
+$^{a}$~Línea base con corte en $k$: el equilibrio es cota superior.
+$^{b}$~Lineal de 1 corrida de 2 consultas, por costo.}
+\end{table}
+
+\begin{figure}[!tb]
 \centering
-\begin{minipage}[t]{0.49\textwidth}
-  \centering
-  \IfFileExists{figuras/slide7_queries.png}{%
-    \includegraphics[width=\linewidth]{figuras/slide7_queries.png}}{%
-    \fbox{\parbox[c][4.2cm][c]{0.92\linewidth}{\centering\small
-      Consultas, log-log\\[0.35em]\texttt{[corrida oficial]}}}}
-\end{minipage}\hfill
-\begin{minipage}[t]{0.49\textwidth}
-  \centering
-  \IfFileExists{figuras/slide7_breakeven.png}{%
-    \includegraphics[width=\linewidth]{figuras/slide7_breakeven.png}}{%
-    \fbox{\parbox[c][4.2cm][c]{0.92\linewidth}{\centering\small
-      Punto de equilibrio\\[0.35em]\texttt{[corrida oficial]}}}}
-\end{minipage}
-\caption{Izquierda: pendiente medida de cada consulta. Derecha: consultas
-que pagan la construcción. Las cifras son [corrida oficial].}
+\includegraphics[width=0.75\textwidth]{figuras/slide7_breakeven.png}
+\caption{Consultas que pagan la construcción de cada índice, en la fila medida
+de mayor $n$ (escala log).}
 \end{figure}
 
 \subsection{Rangos: BST y AVL contra filtro lineal (Felipe)}
 \begin{figure}[H]
 \centering
-\includegraphics[width=0.8\textwidth]{figuras/bst_vs_avl.png}
+\includegraphics[width=0.65\textwidth]{figuras/bst_vs_avl.png}
 \caption{CP insertados en el orden del archivo. Línea punteada y marcador hueco: estimado.}
 \end{figure}
 
@@ -216,7 +237,7 @@ fuerza bruta.
 \subsection{Ordenamiento y Top-K (Felipe)}
 \begin{figure}[H]
 \centering
-\includegraphics[width=0.8\textwidth]{figuras/sorts_top_k.png}
+\includegraphics[width=0.65\textwidth]{figuras/sorts_top_k.png}
 \caption{Izquierda: ordenar por municipio y colonia normalizados, datos revueltos. Derecha: Top-10.}
 \end{figure}
 
@@ -239,9 +260,16 @@ para en cuanto un nodo no rota ni cambia de altura. Con los CP ordenados hay
 Altura 15, dentro de la cota $1.44\log_2(u+2) \approx 21.5$; 10.5\,MB.
 
 \subsection{Fuzzy search (Román)}
-\porescribir{Román}{Levenshtein podado con el trie: una fila de la matriz por
-nodo y corte cuando el mínimo supera la tolerancia. Medición contra comparar con
-todos los nombres. Ejemplo: ``Garcis'' $\to$ ``Garcia''.}
+La distancia de Levenshtein se llena por programación dinámica, fila por fila.
+Al bajar por el trie se lleva \emph{una fila por nodo} (la del hijo sale solo de
+la del padre, y todos los nombres que cuelgan de él la comparten) y se corta la
+rama cuando el mínimo de la fila supera la tolerancia, porque ninguna palabra
+debajo puede quedar dentro. Ejemplo: ``Garcis'' encuentra ``García'' a distancia 1.
+Contra comparar la consulta con los 159{,}527 nombres, con 20 errores de dedo
+tomados de nombres reales: tolerancia 1, 4.9\,ms contra 7.5\,s (unas 1{,}500
+veces) visitando el 0.16\,\% de los 689{,}725 nodos; tolerancia 2, 23\,ms contra
+7.3\,s (unas 310 veces) con el 0.9\,\%. El lineal arriba de 10{,}000 registros es
+una corrida de 2 consultas (cada una tarda $\sim$8\,s); entre corridas hay $\pm$30\,\%.
 
 \subsection{Caché LRU (Gabriel)}
 El LRU une una lista doblemente enlazada con la \texttt{HashTable}: la cabeza
@@ -249,7 +277,8 @@ es lo recién usado y la cola se desaloja. \texttt{get} y \texttt{put} son
 $O(1)$ esperado. La tasa, aciertos sobre aciertos más fallos, incluye el
 arranque en frío. Con \texttt{SEED = 26} hay 10{,}000 consultas: la corriente
 sesgada toma el 2\,\% de los CP distintos y cae ahí con probabilidad 0.8; la
-uniforme sortea cualquier CP.
+uniforme sortea cualquier CP. La tasa es determinista: la semilla fija la
+corriente. Con el catálogo completo, el grupo popular es de 637 CP:
 
 \begin{table}[H]
 \centering\small
@@ -257,8 +286,8 @@ uniforme sortea cualquier CP.
 \toprule
 Corriente & 10 & 100 & 1{,}000 \\
 \midrule
-Sesgada   & [corrida oficial] & [corrida oficial] & [corrida oficial] \\
-Uniforme  & [corrida oficial] & [corrida oficial] & [corrida oficial] \\
+Sesgada   & 0.84\,\% & 9.40\,\% & 70.69\,\% \\
+Uniforme  & 0.02\,\% & 0.26\,\% & 2.86\,\% \\
 \bottomrule
 \end{tabular}
 \end{table}
@@ -266,13 +295,9 @@ Uniforme  & [corrida oficial] & [corrida oficial] & [corrida oficial] \\
 % ====================================================================
 \section{Ronda sorpresa}
 % ====================================================================
-Cada tipo de cambio tiene un responsable asignado desde antes: valores sucios y
-nuevos tipos de consulta, Román; duplicados, Román y Felipe; archivo mucho más
-grande, Felipe y Gabriel; municipio o arista inexistente, Gabriel. Preparación
-del pilar de Felipe: los árboles ya aceptan CP repetidos (se encadenan en el
-mismo nodo) y el Top-K cuenta por municipio + estado; para un archivo más grande
-el AVL es el índice por defecto, insertion sort tiene un límite y las
-estimaciones del BST se calculan sin construirlo.
+Responsables asignados desde antes: valores sucios y nuevas consultas, Román;
+duplicados, Román y Felipe (los árboles ya encadenan CP repetidos); archivo más
+grande, Felipe y Gabriel; municipio o arista inexistente, Gabriel.
 
 \porescribir{Todos, el día del pitch}{Qué archivo nos tocó, qué se rompió, qué
 cambiamos y qué midieron las pruebas y el benchmark después. Tres a cinco
@@ -281,30 +306,61 @@ líneas.}
 % ====================================================================
 \section{Límites y mejoras}
 % ====================================================================
-\begin{itemize}[leftmargin=1.2em,itemsep=2pt]
-  \item \textbf{Heap sort no es estable}, así que no sirve para ordenar por
-        varias claves en pases sucesivos; el reporte de colonias usa merge sort.
-  \item \textbf{El BST degenerado y el insertion sort del catálogo completo son
-        estimados}: construirlos tomaría 4.6 y 26 minutos. Las estimaciones son
-        exactas en comparaciones, no en tiempo.
-  \item \textbf{Los arreglos de respaldo son \texttt{list} de Python de tamaño
-        fijo} (\texttt{[None] * capacidad}); está pendiente confirmar con la
-        docente si se aceptan dentro de las estructuras.
-  \item \textbf{El Top-K necesita los conteos ya hechos}: si los datos cambian,
-        hay que recontar. Siguiente versión: mantener el conteo al insertar.
+\begin{itemize}[leftmargin=1.2em,itemsep=1pt]
+  \item \textbf{Heap sort no es estable}: la multi-clave va en un solo
+        comparador; el reporte de colonias usa merge sort.
+  \item \textbf{BST degenerado e insertion sort completos son estimados} (4.6 y
+        26 minutos): exactos en comparaciones, no en tiempo.
+  \item \textbf{Arreglos de respaldo con \texttt{[None] * capacidad}}: falta
+        confirmar con la docente si se aceptan.
+  \item \textbf{El Top-K recuenta si los datos cambian}. Siguiente versión:
+        mantener el conteo al insertar.
+  \item \textbf{El trie gasta memoria}: 689{,}725 nodos y 52\,MB de pico para
+        85{,}701 nombres distintos, contra 7\,MB de la hash table. Siguiente
+        versión: comprimir los caminos de un solo hijo (trie radix).
+  \item \textbf{El fuzzy no cuenta transposiciones}: ``Mréida'' está a
+        distancia 2 de ``Mérida''. Siguiente versión: Damerau--Levenshtein.
   \item \textbf{Historial, grafo y \texttt{None}.} El historial no tiene tope.
         Quedan 28 municipios aislados, y el peso entre estados no es una
         distancia real. \texttt{None} no distingue una consulta mal escrita de
         una ruta sin camino.
 \end{itemize}
-\porescribir{Román}{Uno o dos límites de su pilar y qué mejoraría.}
 
 % ====================================================================
+\clearpage
 \appendix
 \section*{Apéndice: registro de uso de IA}
 % ====================================================================
-\porescribir{Román (coordina el AI log)}{Pasar aquí la tabla de
-\texttt{AI\_LOG.md} al final del proyecto. Este apéndice no cuenta en las 6
-páginas.}
+\begingroup\scriptsize\sffamily\setlength{\tabcolsep}{3pt}
+\begin{longtable}{@{}p{1.55cm} p{1.1cm} p{2.4cm} p{5.2cm} p{5cm}@{}}
+\toprule
+\textbf{Fecha} & \textbf{Quién} & \textbf{Herramienta} & \textbf{Para qué} & \textbf{Qué se revisó o cambió a mano} \\
+\midrule\endhead
+2026-11-29 & Felipe & Claude (Claude Code) & Escribir \texttt{core/heap.py}, \texttt{bst.py}, \texttt{avl.py}, \texttt{sorts.py}, \texttt{top\_\allowbreak{}k.py} y sus pruebas & Pendiente: comparar con las Activities 12 y 25 \\
+2026-11-29 & Felipe & Claude (Claude Code) & Escribir \texttt{benchmark/felipe\_\allowbreak{}bench.py}, \texttt{felipe\_\allowbreak{}charts.py}, \texttt{data\_\allowbreak{}source.py} y \texttt{tests/test\_\allowbreak{}felipe\_\allowbreak{}bench.py} & Pendiente: correrlo con el archivo real \\
+2026-11-29 & Gabriel & Claude (claude.ai y Claude Code, Opus 5.5) & Escribir \texttt{benchmark/explore\_\allowbreak{}edges.py}, que cuenta oficinas y prefijos compartidos y la conectividad que dejan, para decidir qué es una arista & Números verificados con un segundo método (csv + BFS en lugar de \texttt{load\_\allowbreak{}records} + unión-búsqueda) y vueltos a correr en Claude Code: coinciden. La decisión del criterio la tomó Gabriel \\
+2026-11-29 & Gabriel & Cursor (Grok), agente en la nube & \texttt{core/graph.py}, \texttt{history.py}, \texttt{lru.py}, \texttt{benchmark/bench.py}, \texttt{charts.py}, \texttt{demo.py} y sus pruebas, a partir del plan de \texttt{docs/plan/gabriel.md} y de las firmas ya subidas (HashTable, DynamicArray, MinHeap) & Gabriel tiene que poder explicar el grafo, el Dijkstra y el punto de equilibrio sin la herramienta. La decisión de arista (oficina, no prefijo) salió de contar el archivo: 559 oficinas compartidas. \texttt{HashTable.delete} se añadió porque el LRU no puede desalojar si la tabla solo agrega. \textbf{Corrección (30 nov):} el criterio de solo oficina se descartó (oficina o prefijo, ver \texttt{explore\_\allowbreak{}edges.py}); de este trabajo quedaron \texttt{history.py} y sus pruebas, y \texttt{charts.py} y \texttt{demo.py} adaptados; \texttt{graph.py}, \texttt{bench.py} y sus pruebas se reemplazaron; \texttt{lru.py} salió de la rama y \texttt{HashTable.delete} se retiró: se le pidió a Román. De esa corrida también salieron los borradores de \texttt{docs/pitch/}, \texttt{docs/report/gabriel.md} y la sección del README, con cifras recalculadas \\
+2026-11-30 & Gabriel & Claude (Claude Code, Opus 5.5) & Escribir \texttt{benchmark/bench.py}, \texttt{core/graph.py} y sus pruebas & Valores del grafo comparados con \texttt{explore\_\allowbreak{}edges.py} y su verificación; cifras de la corrida completa \\
+2026-11-30 & Gabriel & Claude (Claude Code, Opus 5.5) & Unir la rama de Cursor con la de Claude Code: resolver conflictos, adaptar \texttt{charts.py} y \texttt{demo.py} al grafo y a \texttt{bench.csv}, y recalcular las cifras de \texttt{README.md}, \texttt{docs/pitch/} y \texttt{docs/report/gabriel.md} & Pendiente: Gabriel \\
+2026-11-30 & Gabriel & Claude (claude.ai, Opus 5.5) & Diseñar el reparto entre Claude Code y Cursor (\texttt{docs/plan/gabriel-tablero.md}), escribir la guardia \texttt{tests/test\_\allowbreak{}core\_\allowbreak{}rules.py} y decidir cómo combinar las ramas & Pendiente: Gabriel \\
+2026-11-30 & Gabriel & Cursor (Grok 4.7), en el IDE & Revisión cruzada (CU-1) de \texttt{core/graph.py} y \texttt{benchmark/bench.py} sobre fc55254, sin editar código: cinco hallazgos con archivo:línea; Claude Code los verificó contra el código (tres válidos, dos inválidos). Una revisión anterior, sobre 0a54f23, se descartó completa & Pendiente: Gabriel \\
+2026-11-30 & Gabriel & Claude (Claude Code, Opus 5.5) & Corregir con sus pruebas \texttt{bfs\_\allowbreak{}hops} con \texttt{n} no entero y los tres hallazgos válidos de CU-1: \texttt{print\_\allowbreak{}summary} sin \texttt{speedup}, \texttt{make\_\allowbreak{}prefixes} sin colonias de 3 caracteres (ciclo infinito) y \texttt{name\_\allowbreak{}of} con índice inválido & Pendiente: Gabriel \\
+2026-11-30 & Gabriel & Claude (Claude Code, Opus 5.5) & \texttt{/code-review} de \texttt{core/history.py} (CC-4): un hallazgo importante (\texttt{process\_\allowbreak{}all} perdía el lote si una consulta lanzaba) y cinco menores; después, revisión del diff de las correcciones de Cursor & Pendiente: Gabriel \\
+2026-11-30 & Gabriel & Cursor (IDE; modelo: pendiente) & Corregir en \texttt{core/history.py} los hallazgos 1, 3, 5 y 6 de CC-4 (f4ca03f), con una prueba del lote con una consulta que falla & Pendiente: Gabriel \\
+2026-11-30 & Gabriel & Cursor (modelo por confirmar), en el IDE & Revisar los PR \#5 (\texttt{HashTable.delete}) y \#7 de Román antes de unirlos. El comentario del \#7 lo redactó Claude (claude.ai) y lo publicó Cursor con la cuenta de Gabriel & Pendiente: Gabriel \\
+2026-11-30 & Gabriel & Cursor (modelo por confirmar), en el IDE & Revisar el PR \#3 de Felipe (CU-2), sin comparar cifras. El texto de la aprobación lo redactó Claude (claude.ai) y lo publicó Cursor con la cuenta de Gabriel & Pendiente: Gabriel \\
+2026-11-30 & Gabriel & Cursor (modelo por confirmar), en el IDE; Claude (Claude Code, Opus 5.5) & LRU (CU-5): Cursor adaptó a \texttt{HashTable.delete} la versión de su agente en la nube (0a54f23) y escribió \texttt{benchmark/lru\_\allowbreak{}bench.py} y sus pruebas (53821ca); Claude Code había recuperado antes esa versión sin commit, y quedó reemplazada. Después, Cursor corrigió los seis hallazgos de la revisión de Claude Code (a898c83: capacidad con \texttt{ValueError}, \texttt{\_\allowbreak{}size} en \texttt{\_\allowbreak{}evict}, arranque en frío declarado, sin \texttt{repeats}, capacidades que no desalojan omitidas, \texttt{popular\_\allowbreak{}cps}), con pruebas & Pendiente: Gabriel \\
+2026-11-30 & Gabriel & Claude (Claude Code, Opus 5.5) & PR \#8: merge de main en \texttt{gabriel} y apertura del PR con los dos commits que quedaron fuera del \#4 & Pendiente: Gabriel \\
+2026-11-30 & Gabriel & Claude (claude.ai, Opus 5.5) & Triage de los PR abiertos y redacción de los comentarios a Román y Felipe & Pendiente: Gabriel \\
+2026-11-30 & Gabriel & Cursor (modelo por confirmar), en el IDE & Gráficas (CU-4, ef6ca6d): pendiente log-log medida (\texttt{slope}) contra la teórica en la leyenda de \texttt{benchmark/charts.py}, series leídas de \texttt{bench.csv}, y \texttt{tests/test\_\allowbreak{}charts.py}. Claude Code lo revisó con \texttt{/code-review} & Pendiente: Gabriel \\
+2026-11-30 & Gabriel & Claude (Claude Code, Opus 5.5) & Conectar \texttt{lru\_\allowbreak{}bench.run} a \texttt{benchmark/bench.py} (filas \texttt{hit\_\allowbreak{}rate} en \texttt{bench.csv}, opción \texttt{--no-lru}) con su prueba en \texttt{tests/test\_\allowbreak{}bench.py}; verificar a898c83 y medir cuánto cambiaron las tasas & Pendiente: Gabriel \\
+2026-12-01 & Gabriel & Claude (Claude Code, Opus 5.5) & Integrar el benchmark de Román (\#7) en \texttt{benchmark/bench.py}: llamar a \texttt{roman\_\allowbreak{}bench.run}, quitar los casos propios de hash y trie, punto de equilibrio por estructura con la construcción que le toca y notas del método; prueba de ida y vuelta del CSV en \texttt{tests/test\_\allowbreak{}bench.py} & Pendiente: Gabriel \\
+2026-11-30 & Román & Claude (claude.ai) & Base inicial de \texttt{DynamicArray}, \texttt{HashTable}, \texttt{text} y \texttt{Record} (archivo \texttt{roman\_\allowbreak{}base.zip}) & Pendiente: Román. Claude Code la comparó con las pruebas del zip: dos diferencias de diseño (\texttt{FileNotFoundError} y el método de capacidad), se conservó la versión de \texttt{core/} \\
+2026-11-30 & Román & Claude (Claude Code, Sonnet 5.5) & \texttt{core/dynamic\_\allowbreak{}array.py}, \texttt{record.py}, \texttt{text.py}, \texttt{hash\_\allowbreak{}table.py} y \texttt{core/trie.py} con sus pruebas; revisión de los PR de Felipe (\#1, \#2) & Pendiente: Román \\
+2026-11-30 & Román & Claude (Claude Code, Sonnet 5.5) & \texttt{HashTable.delete} (para el LRU de Gabriel) y \texttt{core/fuzzy.py} (Levenshtein podado con el trie) con sus pruebas; correcciones tras la revisión de Felipe (argumentos no enteros) & Pendiente: Román \\
+2026-11-30 & Román & Claude (Claude Code, Sonnet 5.5) & \texttt{benchmark/roman\_\allowbreak{}bench.py}, \texttt{roman\_\allowbreak{}charts.py} y \texttt{tests/test\_\allowbreak{}roman\_\allowbreak{}bench.py}; ajustes tras la revisión de Gabriel (mismos prefijos, sin \texttt{build/avl}) y arreglo del ciclo sin fin con datos sucios (\#13) & Pendiente: Román \\
+2026-11-30 & Román & Claude (Claude Code, Sonnet 5.5) & \texttt{engine.py} (fachada con hash, AVL, trie, fuzzy, Top-K, grafo e índices extra) y \texttt{tests/test\_\allowbreak{}engine.py}; ajuste de \texttt{execute} tras la revisión de Felipe & Pendiente: Román \\
+2026-12-02 & Román & Claude (Claude Code, Sonnet 5.5) & Redactar sus recuadros del reporte (\texttt{report/reporte.tex}) con cifras de \texttt{benchmark/results/roman.csv} y pasar esta tabla al apéndice & Pendiente: Román \\
+\bottomrule\end{longtable}\endgroup
 
 \end{document}

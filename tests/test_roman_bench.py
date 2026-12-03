@@ -1,8 +1,10 @@
 import csv
 import os
 import tempfile
+import random
 import unittest
 
+from core.record import Record
 from benchmark import data_source, roman_bench
 
 
@@ -29,6 +31,28 @@ class TestRomanBench(unittest.TestCase):
         self.assertTrue(fractions)
         for f in fractions:
             self.assertLess(f, 1.0)
+
+    def test_pick_functions_return_empty_instead_of_looping_forever(self):
+        rng = random.Random(26)
+        self.assertEqual(roman_bench.pick_prefixes(["ab", "x", ""], 10, rng), [])
+        self.assertEqual(roman_bench.pick_prefixes(["ab c", "xy z"], 10, rng), [])  # 3.ª letra = espacio
+        self.assertEqual(roman_bench.pick_typos(["abcd", "x"], 10, rng), [])
+        self.assertEqual(roman_bench.pick_prefixes([], 10, rng), [])
+        self.assertEqual(len(roman_bench.pick_prefixes(["centro", "ab"], 10, rng)), 10)
+        self.assertEqual(len(roman_bench.pick_typos(["centro", "ab"], 10, rng)), 10)
+
+    def test_run_with_dirty_short_names_skips_cases_with_a_warning(self):
+        records = []
+        for i in range(50):
+            records.append(Record("%05d" % i, "ab", "Colonia", "M", "E", "C", "Urbano", "00001"))
+        warnings = []
+        results = roman_bench.run(sizes=(50,), repeats=1, records=records,
+                                  source="sucio", log=warnings.append)
+        cases = {r["case"] for r in results}
+        self.assertNotIn("autocomplete", cases)
+        self.assertNotIn("fuzzy_d1", cases)
+        self.assertIn("exact_search", cases)
+        self.assertTrue(any("aviso" in str(w) for w in warnings))
 
     def test_csv_has_the_shared_columns(self):
         results = [{"case": "c", "structure": "s", "n": 1, "metric": "query_s",
