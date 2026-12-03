@@ -6,6 +6,7 @@
 \usepackage{upyreporte}
 \usepackage{amsmath}
 \usepackage{longtable}
+\usepackage{needspace}
 \captionsetup[figure]{name=Figura}
 % Menos aire en títulos y alrededor de figuras y tablas, para caber en 6 páginas.
 \titlespacing*{\section}{0pt}{1.4em}{0.4em}
@@ -213,18 +214,18 @@ $^{b}$~Lineal de 1 corrida de 2 consultas, por costo.}
 \cmidrule(lr){2-3}\cmidrule(l){4-6}
 $n$ & BST & AVL & BST & AVL & Lineal \\
 \midrule
-1{,}000   & 720          & 10 & 0.17    & 0.02 & 0.06 \\
-10{,}000  & 2{,}986      & 12 & 0.81    & 0.07 & 0.58 \\
-50{,}000  & 8{,}221$^*$  & 14 & 2.2$^*$ & 0.13 & 3.3 \\
-159{,}527 & 31{,}860$^*$ & 15 & 8.7$^*$ & 0.13 & 11.4 \\
+1{,}000   & 720          & 10 & 0.21     & 0.03 & 0.06 \\
+10{,}000  & 2{,}986      & 12 & 1.12     & 0.11 & 1.16 \\
+50{,}000  & 8{,}221$^*$  & 14 & 3.1$^*$  & 0.17 & 5.3 \\
+159{,}527 & 31{,}860$^*$ & 15 & 11.9$^*$ & 0.18 & 16.9 \\
 \bottomrule
 \multicolumn{6}{@{}l}{\footnotesize Promedio de 100 rangos al azar. $^*$ Estimado con las comparaciones exactas.}
 \end{tabular}
 \end{table}
 
 Con 1{,}000 registros el índice no se paga: el filtro lineal le gana al BST y
-el AVL apenas es 2.7$\times$ más rápido. Con el catálogo completo el AVL
-responde 89$\times$ más rápido que el filtro (0.13 contra 11.4\,ms) y casi no
+el AVL apenas es 1.8$\times$ más rápido. Con el catálogo completo el AVL
+responde 92$\times$ más rápido que el filtro (0.18 contra 16.9\,ms) y casi no
 crece con $n$, como predice $O(\log u + k)$; el BST degenerado crece como la
 fuerza bruta.
 
@@ -235,12 +236,12 @@ fuerza bruta.
 \caption{Izquierda: ordenar por municipio y colonia normalizados, datos revueltos. Derecha: Top-10.}
 \end{figure}
 
-Ordenar el catálogo revuelto toma 1.2\,s con merge sort y 2.6\,s con heap sort;
-insertion sort tardaría unos 26 minutos (6.0\,s medidos con 10{,}000). En
+Ordenar el catálogo revuelto toma 1.46\,s con merge sort y 3.44\,s con heap sort;
+insertion sort tardaría unos 44 minutos (10.5\,s medidos con 10{,}000). En
 log-log, merge y heap sort tienen pendiente $\approx 1$ y insertion sort
-$\approx 2$. El Top-10 sobre 159{,}527 pares toma 49\,ms con el heap contra
-1.1\,s ordenando todo (23$\times$); sobre los 2{,}478 municipios reales, 1.1
-contra 9.3\,ms. La ventaja crece con $n$ porque $\log K$ es fijo.
+$\approx 2$. El Top-10 sobre 159{,}527 pares toma 64.5\,ms con el heap contra
+1.4\,s ordenando todo (22$\times$); sobre los 2{,}478 municipios reales, 1.4
+contra 14.7\,ms (10.3$\times$). La ventaja crece con $n$ porque $\log K$ es fijo.
 
 % ====================================================================
 \section{Boosters}
@@ -249,8 +250,8 @@ contra 9.3\,ms. La ventaja crece con $n$ porque $\log K$ es fijo.
 Cada nodo guarda su altura; al insertar se baja guardando el camino en una pila
 y al subir, si el balance llega a $\pm2$, se rota: LL, RR, LR o RL. La subida
 para en cuanto un nodo no rota ni cambia de altura. Con los CP ordenados hay
-31{,}845 rotaciones para 31{,}860 CP, y aun así construir el AVL cuesta 1\,s
-(2.2 millones de comparaciones) contra unos 277\,s del BST (2{,}482 millones).
+31{,}845 rotaciones para 31{,}860 CP, y aun así construir el AVL cuesta 1.1\,s
+(2.2 millones de comparaciones) contra unos 429\,s del BST (2{,}482 millones).
 Altura 15, dentro de la cota $1.44\log_2(u+2) \approx 21.5$; 10.5\,MB.
 
 \subsection{Fuzzy search (Román)}
@@ -302,13 +303,14 @@ cambiamos y qué midieron las pruebas y el benchmark después. Tres a cinco
 líneas.}
 
 % ====================================================================
+\needspace{8\baselineskip}
 \section{Límites y mejoras}
 % ====================================================================
 \begin{itemize}[leftmargin=1.2em,itemsep=1pt]
   \item \textbf{Heap sort no es estable}: la multi-clave va en un solo
         comparador; el reporte de colonias usa merge sort.
-  \item \textbf{BST degenerado e insertion sort completos son estimados} (4.6 y
-        26 minutos): exactos en comparaciones, no en tiempo.
+  \item \textbf{BST degenerado e insertion sort completos son estimados} (7.1 y
+        44 minutos): exactos en comparaciones, no en tiempo.
   \item \textbf{Arreglos de respaldo con \texttt{[None] * capacidad}}: falta
         confirmar con la docente si se aceptan.
   \item \textbf{El Top-K recuenta si los datos cambian}. Siguiente versión:
