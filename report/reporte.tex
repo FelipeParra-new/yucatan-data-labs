@@ -215,10 +215,10 @@ la del padre, y todos los nombres que cuelgan de él la comparten) y se corta la
 rama cuando el mínimo de la fila supera la tolerancia, porque ninguna palabra
 debajo puede quedar dentro. Ejemplo: ``Garcis'' encuentra ``García'' a distancia 1.
 Contra comparar la consulta con los 159{,}527 nombres, con 20 errores de dedo
-tomados de nombres reales: tolerancia 1, 4.9\,ms contra 7.5\,s (unas 1{,}500
-veces) visitando el 0.16\,\% de los 689{,}725 nodos; tolerancia 2, 23\,ms contra
-7.3\,s (unas 310 veces) con el 0.9\,\%. El lineal arriba de 10{,}000 registros es
-una corrida de 2 consultas (cada una tarda $\sim$8\,s); entre corridas hay $\pm$30\,\%.
+tomados de nombres reales (corrida oficial): tolerancia 1, 6.1\,ms contra 8.2\,s
+(unas 1{,}350 veces) visitando el 0.15\,\% de los 689{,}725 nodos; tolerancia 2,
+31\,ms contra 8.4\,s (unas 270 veces) con el 0.82\,\%. El lineal arriba de
+10{,}000 registros es una corrida de 2 consultas, por costo.
 
 \subsection{Caché LRU (Gabriel, si se implementa)}
 \porescribir{Gabriel}{HashTable + lista doblemente enlazada delante del Engine;
