@@ -1,0 +1,93 @@
+inicio: 2026-12-02 20:44:23 CST
+Fuente: CPdescarga.txt (load_records), 159527 registros
+n = 1000 ...
+   listo en 10.3 s
+n = 10000 ...
+   listo en 38.5 s
+n = 50000 ...
+   listo en 31.9 s
+n = 159527 ...
+   listo en 95.6 s
+Fuente: CPdescarga.txt (load_records), 159527 registros
+n = 1000 ...
+   listo en 12.9 s
+n = 10000 ...
+   listo en 30.8 s
+n = 50000 ...
+   listo en 68.3 s
+n = 159527 ...
+   listo en 210.3 s
+n = 1000, 720 CP distintos, 14 populares
+   biased, capacidad 10: 0.4278
+   uniform, capacidad 10: 0.0135
+   biased, capacidad 100: 0.8267
+   uniform, capacidad 100: 0.1365
+   capacidad 1000: se omite (>= 720 CP distintos)
+n = 10000, 2986 CP distintos, 59 populares
+   biased, capacidad 10: 0.1067
+   uniform, capacidad 10: 0.0031
+   biased, capacidad 100: 0.7652
+   uniform, capacidad 100: 0.0322
+   biased, capacidad 1000: 0.8434
+   uniform, capacidad 1000: 0.3156
+n = 50000, 8221 CP distintos, 164 populares
+   biased, capacidad 10: 0.0360
+   uniform, capacidad 10: 0.0012
+   biased, capacidad 100: 0.3696
+   uniform, capacidad 100: 0.0099
+   biased, capacidad 1000: 0.8026
+   uniform, capacidad 1000: 0.1209
+n = 159527, 31860 CP distintos, 637 populares
+   biased, capacidad 10: 0.0084
+   uniform, capacidad 10: 0.0002
+   biased, capacidad 100: 0.0940
+   uniform, capacidad 100: 0.0026
+   biased, capacidad 1000: 0.7069
+   uniform, capacidad 1000: 0.0286
+
+CSV: benchmark/results/felipe.csv
+CSV: benchmark/results/bench.csv
+
+caso           índice               n      construir       consulta  vs lineal         equilibrio
+autocomplete   trie             1,000      11.747 ms      0.0135 ms       4.0×           292 cons.
+autocomplete   trie            10,000     105.186 ms      0.0140 ms      28.4×           274 cons.
+autocomplete   trie            50,000     534.627 ms      0.0193 ms      37.3×           764 cons.
+autocomplete   trie           159,527    1832.042 ms      0.0192 ms      84.9×         1,139 cons.
+exact_search   avl              1,000       7.302 ms      0.0015 ms      25.5×           197 cons.
+exact_search   avl             10,000      76.595 ms      0.0029 ms     285.2×            94 cons.
+exact_search   avl             50,000     304.156 ms      0.0050 ms     840.4×            72 cons.
+exact_search   avl            159,527    1116.610 ms      0.0050 ms    2644.4×            85 cons.
+exact_search   hash             1,000       1.853 ms      0.0017 ms      22.6×            50 cons.
+exact_search   hash            10,000      13.475 ms      0.0018 ms     447.2×            17 cons.
+exact_search   hash            50,000      64.277 ms      0.0025 ms    1683.0×            15 cons.
+exact_search   hash           159,527     233.849 ms      0.0026 ms    5085.7×            18 cons.
+fuzzy_d1       trie_pruned      1,000      11.747 ms      1.4358 ms      42.7×           0.2 cons.
+fuzzy_d1       trie_pruned     10,000     105.186 ms      2.3838 ms     189.4×           0.2 cons.
+fuzzy_d1       trie_pruned     50,000     534.627 ms      4.2812 ms     648.9×           0.2 cons.
+fuzzy_d1       trie_pruned    159,527    1832.042 ms      6.0607 ms    1347.0×           0.2 cons.
+fuzzy_d2       trie_pruned      1,000      11.747 ms      3.7341 ms      16.5×           0.2 cons.
+fuzzy_d2       trie_pruned     10,000     105.186 ms      8.8787 ms      53.7×           0.2 cons.
+fuzzy_d2       trie_pruned     50,000     534.627 ms     18.8596 ms     151.4×           0.2 cons.
+fuzzy_d2       trie_pruned    159,527    1832.042 ms     31.1279 ms     270.0×           0.2 cons.
+range          AVL              1,000       7.302 ms      0.0325 ms       1.8×           272 cons.
+range          AVL             10,000      76.595 ms      0.1061 ms      10.9×            73 cons.
+range          AVL             50,000     304.156 ms      0.1742 ms      30.4×            59 cons.
+range          AVL            159,527    1116.610 ms      0.1836 ms      91.9×            67 cons.
+range          BST             10,000    3090.529 ms      1.1163 ms       1.0×        70,302 cons.
+range          BST             50,000   42659.558 ms      3.0735 ms       1.7×        19,228 cons. (est.)
+range          BST            159,527  428850.492 ms     11.9111 ms       1.4×        86,331 cons. (est.)
+Ojo: range, BST, n = 1,000: el índice no es más rápido que la búsqueda lineal; nunca se paga
+Ojo: autocomplete: el punto de equilibrio es cota superior. La línea base es un recorrido con corte en k (para al juntar k resultados), así que el ahorro medido por consulta es el mínimo
+Ojo: fuzzy lineal con n = 50,000, 159,527: 1 corrida de 2 consultas, no el mejor de varias (roman_bench, por costo)
+exit: 0
+fin: 2026-12-02 20:52:49 CST
+
+SHA medido: db336af2265e62ba7cd8858ac03dcd74e6676285 (código medido igual a 698be4a; #14 y #15 solo tocan report/reporte.tex y AI_LOG.md)
+Python: Python 3.14.4
+CPU(s):                                  2
+Model name:                              AMD A9-9425 RADEON R5, 5 COMPUTE CORES 2C+3G
+CPU(s) scaling MHz:                      119%
+               total        used        free      shared  buff/cache   available
+Mem:           6.7Gi       2.4Gi       1.7Gi        53Mi       2.9Gi       4.3Gi
+Gráficas: benchmark/charts.py de gabriel (ad014f8), felipe_charts.py y roman_charts.py de main, con matplotlib 3.11.2
+roman.csv y lru.csv: separados de bench.csv (bench.py no los escribe)

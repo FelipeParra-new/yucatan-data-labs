@@ -12,8 +12,9 @@ import unittest
 import benchmark.charts as charts
 from benchmark.charts import (
     BREAKEVEN_TITLE, COLORS, LABELS, QUERY_THEORY, breakeven_bars, breakeven_footer,
-    build_breakeven_figure, build_query_figure, case_title, groups, load, plot_series,
-    query_footer, query_legend, slide_breakeven, slide_queries, slope, structure_label,
+    breakeven_label, build_breakeven_figure, build_query_figure, case_title,
+    format_bar_value, groups, load, plot_series, query_footer, query_legend,
+    slide_breakeven, slide_queries, slope, structure_label,
 )
 from benchmark.felipe_bench import FIELDS
 
@@ -136,7 +137,7 @@ class TestGroupsAndBars(unittest.TestCase):
             [("hash", 10_000, 40), ("trie", 1_000, 7)],
         )
         self.assertEqual(
-            bars[0]["label"], "Búsqueda exacta por CP / Tabla hash (n = 10,000)")
+            bars[0]["label"], "Búsqueda exacta por CP\nTabla hash (n = 10,000)")
         self.assertNotIn("catálogo completo", bars[0]["label"])
         self.assertNotIn("50,000", bars[0]["label"])
         self.assertNotIn("catálogo completo", BREAKEVEN_TITLE)
@@ -167,6 +168,26 @@ class TestGroupsAndBars(unittest.TestCase):
         self.assertEqual(case_title("fuzzy_d2"), "Fuzzy, tolerancia 2")
         self.assertNotEqual(case_title("fuzzy_d2"), "fuzzy_d2")
         self.assertFalse(hasattr(charts, "series"))
+
+    def test_bar_value_keeps_a_decimal_below_ten(self):
+        # %.0f escribe 0 para el fuzzy de --quick (0.2 y 0.3 consultas).
+        self.assertEqual(format_bar_value(0.2), "0.2")
+        self.assertEqual(format_bar_value(0.3), "0.3")
+        self.assertEqual(format_bar_value(64), "64")
+        self.assertEqual(format_bar_value(187.4), "187")
+
+    def test_fuzzy_above_10000_is_marked_as_one_run(self):
+        # El CSV no lo dice; el umbral es el del arnés (n > 10,000).
+        self.assertNotIn("1 corrida", breakeven_label("fuzzy_d1", "trie_pruned", 10_000))
+        self.assertIn("1 corrida", breakeven_label("fuzzy_d1", "trie_pruned", 50_000))
+        self.assertNotIn("1 corrida", breakeven_label("exact_search", "hash", 159_527))
+        rows = [
+            _row("fuzzy_d1", "trie_pruned", 10_000, "break_even_queries", 0.2),
+            _row("fuzzy_d2", "trie_pruned", 50_000, "break_even_queries", 0.3),
+        ]
+        bars = breakeven_bars(rows)
+        self.assertNotIn("1 corrida", bars[0]["label"])
+        self.assertIn("1 corrida", bars[1]["label"])
 
 
 def _write_csv(folder):
@@ -263,4 +284,109 @@ class TestChartsPng(unittest.TestCase):
         self.assertNotIn("50,000", tick)
         note = "\n".join(item.get_text() for item in fig.texts)
         self.assertNotIn("catálogo completo", note)
+        plt.close(fig)
+
+    def test_breakeven_labels_rotate_and_show_the_decimal(self):
+        rows = [
+            _row("exact_search", "hash", 1_000, "break_even_queries", 64),
+            _row("exact_search", "avl", 1_000, "break_even_queries", 187),
+            _row("fuzzy_d1", "trie_pruned", 1_000, "break_even_queries", 0.2),
+            _row("fuzzy_d2", "trie_pruned", 1_000, "break_even_queries", 0.3),
+        ]
+        fig = build_breakeven_figure(rows)
+        ax = fig.axes[0]
+        ticks = ax.get_xticklabels()
+        self.assertGreaterEqual(len(ticks), 4)
+        for tick in ticks:
+            self.assertIn("\n", tick.get_text())
+            self.assertGreater(tick.get_rotation(), 0)
+        self.assertEqual(ax.get_yscale(), "log")
+        notes = [text.get_text() for text in ax.texts]
+        self.assertIn("0.2", notes)
+        self.assertIn("0.3", notes)
+        self.assertNotIn("0", notes)
+        plt = charts._pyplot()
+        plt.close(fig)
+
+    def test_five_query_panels_use_two_rows(self):
+        rows = []
+        for case in ("exact_search", "autocomplete", "fuzzy_d1", "fuzzy_d2", "range"):
+            rows.append(_row(case, "hash", 1_000, "query_s", 0.001))
+            rows.append(_row(case, "hash", 10_000, "query_s", 0.002))
+        fig = build_query_figure(rows)
+        visible = [ax for ax in fig.axes if ax.get_visible()]
+        self.assertEqual(len(visible), 5)
+        self.assertEqual(visible[0].get_subplotspec().get_gridspec().nrows, 2)
+        width, height = fig.get_size_inches()
+        self.assertLess(width, 16)
+        self.assertGreater(height, 6)
+        plt = charts._pyplot()
+        plt.close(fig)
+
+    def test_range_legend_sits_below_the_panel(self):
+        # Cuatro tamaños: dentro del eje la leyenda cae sobre el AVL.
+        sizes = (1_000, 10_000, 50_000, 159_527)
+        rows = []
+        for n in sizes:
+            rows.append(_row("exact_search", "hash", n, "query_s", 0.001))
+            rows.append(_row("range", "AVL", n, "query_s", 0.002))
+            rows.append(_row("range", "BST", n, "query_s", 0.004 + n / 1_000_000))
+            rows.append(_row("range", "linear", n, "query_s", 0.00005 * n))
+        fig = build_query_figure(rows)
+        range_ax = next(
+            ax for ax in fig.axes if ax.get_title(loc="left") == "Consulta de rango")
+        other = next(
+            ax for ax in fig.axes
+            if ax.get_title(loc="left") == "Búsqueda exacta por CP")
+        # 2 es el código de Matplotlib para upper left.
+        self.assertIn(other.get_legend()._loc, ("upper left", 2))
+        legend = range_ax.get_legend()
+        fig.canvas.draw()
+        renderer = fig.canvas.get_renderer()
+        legend_box = legend.get_window_extent(renderer)
+        axes_box = range_ax.get_window_extent(renderer)
+        xlabel_box = range_ax.xaxis.label.get_window_extent(renderer)
+        self.assertLess(legend_box.y1, axes_box.y0)
+        self.assertLess(legend_box.y1, xlabel_box.y0)
+        self.assertFalse(legend_box.overlaps(xlabel_box))
+        self.assertGreater(legend_box.x1, axes_box.x0)
+        self.assertLess(legend_box.x0, axes_box.x1)
+        figure_box = fig.bbox
+        self.assertGreaterEqual(legend_box.y0, figure_box.y0)
+        self.assertLessEqual(legend_box.y1, figure_box.y1)
+        for line in range_ax.get_lines():
+            if not line.get_label().startswith("AVL"):
+                continue
+            for x, y in range_ax.transData.transform(line.get_xydata()):
+                self.assertFalse(legend_box.contains(x, y))
+        plt = charts._pyplot()
+        plt.close(fig)
+
+    def test_breakeven_log_scale_draws_points_not_bars(self):
+        # En log la altura de una barra no es el valor: se dibuja el punto.
+        rows = [
+            _row("exact_search", "hash", 1_000, "break_even_queries", 64),
+            _row("exact_search", "avl", 1_000, "break_even_queries", 187),
+            _row("fuzzy_d1", "trie_pruned", 1_000, "break_even_queries", 0.2),
+            _row("fuzzy_d2", "trie_pruned", 1_000, "break_even_queries", 0.3),
+        ]
+        fig = build_breakeven_figure(rows)
+        ax = fig.axes[0]
+        self.assertEqual(ax.get_yscale(), "log")
+        self.assertEqual(list(ax.patches), [])
+        self.assertEqual(len(ax.containers), 0)
+        marked = [
+            line for line in ax.get_lines()
+            if line.get_marker() == "o" and line.get_linestyle() in ("None", "none")
+        ]
+        self.assertEqual(len(marked), 4)
+        got = sorted(float(line.get_ydata()[0]) for line in marked)
+        for got_y, expected in zip(got, (0.2, 0.3, 64.0, 187.0)):
+            self.assertAlmostEqual(got_y, expected)
+        notes = [text.get_text() for text in ax.texts]
+        self.assertIn("0.2", notes)
+        self.assertIn("0.3", notes)
+        self.assertIn("64", notes)
+        self.assertIn("187", notes)
+        plt = charts._pyplot()
         plt.close(fig)

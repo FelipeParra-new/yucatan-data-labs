@@ -105,17 +105,36 @@ solo comparador y no en pases sucesivos (verificado en
 \texttt{tests/test\_sorts.py}).
 
 \subsection{Grafo e historial (Gabriel)}
-\porescribir{Gabriel}{Qué es un nodo y qué es una arista, y por qué (oficina
-postal compartida o plan B por prefijo de CP); el peso y su supuesto; lista de
-adyacencia sin dict; BFS por niveles con cola propia; Dijkstra con el MinHeap.
-QueryHistory con dos pilas y BatchQueue. Unos 2 párrafos.}
+El nodo es el municipio escrito «municipio, estado», porque el mismo nombre
+aparece en varios estados. Dos nodos se unen si comparten oficina postal
+(\texttt{c\_oficina}) o el prefijo de tres dígitos del CP: las dos reglas
+valen por igual. El peso es el valor absoluto de la diferencia entre sus CP
+medianos, y el mediano es la mediana baja de los CP distintos del municipio.
+El supuesto es que códigos cercanos corresponden a lugares cercanos. No es
+una distancia en kilómetros: entre estados deja de servir, porque las dos
+primeras cifras del CP dependen del estado. Con el catálogo completo, el grafo
+tiene 2{,}478 nodos y 14{,}241 aristas.
+
+La lista de adyacencia no usa \texttt{dict}. Un \texttt{DynamicArray} guarda
+un objeto por nodo y ese objeto encabeza la lista enlazada de aristas; el
+nombre normalizado se traduce a índice con la \texttt{HashTable}. El BFS
+avanza por niveles con una cola propia, en $O(V+E)$. Dijkstra usa el
+\texttt{MinHeap} sin \texttt{decrease-key}: cada mejora inserta otra entrada
+y la vieja se descarta al salir, así que el heap llega a $O(E)$ entradas.
+Como $\log E \le 2\log V$, el costo es $O((V+E)\log V)$.
+
+\texttt{QueryHistory} guarda lo hecho y lo deshecho en dos pilas.
+\texttt{run} cuesta $O(1)$ además de la consulta, y una consulta nueva vacía
+la pila de rehacer. \texttt{BatchQueue} procesa en FIFO: si una consulta
+falla, su lugar queda en \texttt{None}, el mensaje se conserva y el resto
+del lote sigue.
 
 % ====================================================================
 \section{Complejidad teórica}
 % ====================================================================
 $n$ = registros, $u$ = CP distintos, $h$ = altura del árbol, $k$ = resultados,
 $m$ = largo del texto, $K$ = tamaño del Top-K, $V$/$E$ = nodos/aristas del
-grafo. Las filas marcadas con $^\dagger$ las confirma su dueño.
+grafo.
 
 \begin{table}[H]
 \centering\footnotesize\setlength{\tabcolsep}{4pt}
@@ -129,8 +148,8 @@ Fuzzy (trie podado) & tolerancia $d$ & $O(\text{nodos visitados}\cdot m_q)$; peo
 BST / AVL & insert, range\_query & $O(h)$, $O(h+k)$; $h = u$ (BST con CP ordenados), $h = O(\log u)$ (AVL) & $O(n)$ \\
 MinHeap / Top-K & push, pop / heapify / $K$ mayores & $O(\log n)$ / $O(n)$ / $O(n\log K)$ & $O(n)$ / $O(K)$ \\
 Insertion / merge / heap sort & ordenar & $O(n^2)$ ($O(n)$ ya ordenado) / $O(n\log n)$ / $O(n\log n)$ & $O(1)$ / $O(n)$ / $O(n)$ \\
-Grafo$^\dagger$ & BFS / Dijkstra & $O(V+E)$ / $O((V+E)\log V)$ & $O(V+E)$ \\
-Historial$^\dagger$ & run, undo, redo, enqueue & $O(1)$ cada una & $O(\text{consultas})$ \\
+Grafo & BFS / Dijkstra & $O(V+E)$ / $O((V+E)\log V)$ & $O(V+E)$ \\
+Historial & run, undo, redo, enqueue & $O(1)$ cada una & $O(\text{consultas})$ \\
 Fuerza bruta & cualquier consulta & $O(n)$ por consulta & --- \\
 \bottomrule
 \end{tabularx}
@@ -148,10 +167,36 @@ BST degenerado se estima con sus comparaciones exactas (el CP número $j$ cuesta
 $j$ comparaciones) por el costo medido de cada una, e insertion sort se mide
 hasta 10{,}000 y arriba se estima con $t(n) = t(10^4)\,(n/10^4)^2$.
 
-\porescribir{Gabriel}{El arnés: cómo se integran las mediciones de los tres, CSV
-y gráficas. Comparación de búsqueda exacta (hash contra recorrido lineal) y
-autocompletar (trie contra recorrer todo) con sus gráficas. Punto de
-equilibrio: cuántas consultas paga la construcción de cada índice.}
+El arnés llama a los \texttt{run()} de Felipe y de Román con los mismos
+registros, tamaños y repeticiones, y al del LRU con los mismos registros y
+tamaños: su tasa es determinista, porque la semilla fija la corriente, así que
+no se repite. Junta todo en un CSV largo, una fila por medición. La corrida
+oficial es una sola, sobre \texttt{main} (\texttt{db336af}; el código medido es
+el de \texttt{698be4a}), en una laptop con un AMD A9-9425 de 2 núcleos y
+Python 3.14. La búsqueda exacta mide la tabla hash contra el recorrido lineal,
+y el autocompletar mide el trie contra un recorrido que corta al juntar $k$
+resultados, así que la ventaja medida del trie es una cota inferior. El punto
+de equilibrio es la construcción dividida entre (consulta lineal $-$ consulta
+con índice), tomada en el mismo $n$.
+
+\begin{table}[H]
+\centering\footnotesize
+\begin{tabular}{@{}llrrrr@{}}
+\toprule
+Caso & Índice & Con índice & Lineal & Veces & Equilibrio \\
+\midrule
+Búsqueda exacta & Tabla hash & 2.6\,µs & 13.2\,ms & 5{,}086 & 18 \\
+Búsqueda exacta & AVL & 5.0\,µs & 13.2\,ms & 2{,}644 & 85 \\
+Rango & AVL & 0.18\,ms & 16.9\,ms & 92 & 67 \\
+Autocompletar$^{a}$ & Trie & 19\,µs & 1.6\,ms & 85 & 1{,}139 \\
+Fuzzy, $d=1$$^{b}$ & Trie podado & 6.1\,ms & 8.2\,s & 1{,}347 & 0.2 \\
+Fuzzy, $d=2$$^{b}$ & Trie podado & 31\,ms & 8.4\,s & 270 & 0.2 \\
+\bottomrule
+\end{tabular}
+\caption{Catálogo completo ($n$ = 159{,}527), tiempo por consulta.
+$^{a}$~Línea base con corte en $k$: el equilibrio es cota superior.
+$^{b}$~Lineal de 1 corrida de 2 consultas, por costo.}
+\end{table}
 
 \subsection{Rangos: BST y AVL contra filtro lineal (Felipe)}
 \begin{figure}[H]
@@ -220,10 +265,30 @@ veces) visitando el 0.16\,\% de los 689{,}725 nodos; tolerancia 2, 23\,ms contra
 7.3\,s (unas 310 veces) con el 0.9\,\%. El lineal arriba de 10{,}000 registros es
 una corrida de 2 consultas (cada una tarda $\sim$8\,s); entre corridas hay $\pm$30\,\%.
 
-\subsection{Caché LRU (Gabriel, si se implementa)}
-\porescribir{Gabriel}{HashTable + lista doblemente enlazada delante del Engine;
-corriente de consultas con pocas muy repetidas y muchas raras (semilla fija);
-tasa de aciertos medida. Si no se implementa, borrar esta subsección.}
+\subsection{Caché LRU (Gabriel)}
+El LRU une una lista doblemente enlazada con la \texttt{HashTable}: la cabeza
+es lo recién usado y la cola se desaloja. \texttt{get} y \texttt{put} son
+$O(1)$ esperado. La tasa, aciertos sobre aciertos más fallos, incluye el
+arranque en frío. Con \texttt{SEED = 26} hay 10{,}000 consultas: la corriente
+sesgada toma el 2\,\% de los CP distintos y cae ahí con probabilidad 0.8; la
+uniforme sortea cualquier CP. La tasa es determinista: la semilla fija la
+corriente. Con el catálogo completo, el grupo popular es de 637 CP:
+
+\begin{table}[H]
+\centering\small
+\begin{tabular}{@{}lccc@{}}
+\toprule
+Corriente & 10 & 100 & 1{,}000 \\
+\midrule
+Sesgada   & 0.84\,\% & 9.40\,\% & 70.69\,\% \\
+Uniforme  & 0.02\,\% & 0.26\,\% & 2.86\,\% \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Con 1{,}000 entradas, el 3\,\% de los CP, el caché atiende 7 de cada 10
+consultas del tráfico sesgado y solo 3 de cada 100 del uniforme: el LRU sirve
+cuando pocas claves concentran las consultas.
 
 % ====================================================================
 \section{Ronda sorpresa}
@@ -253,8 +318,12 @@ líneas.}
         versión: comprimir los caminos de un solo hijo (trie radix).
   \item \textbf{El fuzzy no cuenta transposiciones}: ``Mréida'' está a
         distancia 2 de ``Mérida''. Siguiente versión: Damerau--Levenshtein.
+  \item \textbf{Historial, grafo y \texttt{None}.} El historial no tiene tope.
+        Quedan 28 municipios aislados, y el peso entre estados no es una
+        distancia real. \texttt{None} no distingue una consulta mal escrita de
+        una ruta sin camino. Siguiente versión: historial con tope y un resultado
+        que diga por qué no hubo respuesta.
 \end{itemize}
-% Pendiente de Gabriel: su límite va en un \item más, arriba.
 
 % ====================================================================
 \clearpage
