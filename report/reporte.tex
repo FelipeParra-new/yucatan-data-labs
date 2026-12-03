@@ -298,9 +298,15 @@ Responsables asignados desde antes: valores sucios y nuevas consultas, Román;
 duplicados, Román y Felipe (los árboles ya encadenan CP repetidos); archivo más
 grande, Felipe y Gabriel; municipio o arista inexistente, Gabriel.
 
-\porescribir{Todos, el día del pitch}{Qué archivo nos tocó, qué se rompió, qué
-cambiamos y qué midieron las pruebas y el benchmark después. Tres a cinco
-líneas.}
+El día del pitch no hubo cambio de archivo: a ningún equipo se le dio uno
+nuevo, y la ronda consistió en que cada integrante explicara su parte del
+código. Los escenarios previstos ya los cubre el diseño: un CP sucio como
+``6700'' se completa a ``06700'' (\texttt{normalize\_\allowbreak{}cp}) y una fila
+mal formada se cuenta y se salta; un CP repetido se encadena en su nodo del
+BST y del AVL sin crear otro; un municipio inexistente o sin camino regresa
+\texttt{[]} o \texttt{None} (en la demo, Mérida--Campeche imprime ``sin camino'');
+y con un archivo más grande el AVL crece en $\log n$, mientras que el BST
+degenerado y el insertion sort se estiman en vez de correrse.
 
 % ====================================================================
 \needspace{8\baselineskip}
