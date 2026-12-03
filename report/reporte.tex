@@ -5,6 +5,7 @@
 \documentclass[11pt]{article}
 \usepackage{upyreporte}
 \usepackage{amsmath}
+\usepackage{longtable}
 \captionsetup[figure]{name=Figura}
 
 % Las secciones son del reporte, no ejercicios.
@@ -57,10 +58,22 @@ guardan como texto de 5 dígitos para no perder el cero inicial
 (sin acentos, minúsculas, sin espacios de más).
 
 \subsection{Almacenamiento e índices de búsqueda (Román)}
-\porescribir{Román}{DynamicArray (por qué arreglo y no lista enlazada), Record y
-load\_records (filas mal formadas, LoadReport), HashTable (encadenamiento, hash
-polinomial, rehash a 0.75, longitud máxima y promedio de cadenas), Trie (primer
-hijo, siguiente hermano) y normalize(). Unos 2--3 párrafos.}
+\textbf{DynamicArray.} Arreglo de tamaño fijo (\texttt{[None] * cap}) que
+duplica su capacidad y copia a mano al llenarse: \texttt{append} es $O(1)$
+amortizado y el acceso por índice $O(1)$, cosa que una lista enlazada no da y que
+los sorts y \texttt{heapify} necesitan. \textbf{Record y load\_records.} Leen en
+latin-1, ubican el encabezado y toman cada columna por nombre; las filas mal
+formadas se cuentan en un \texttt{LoadReport} en vez de detener la carga, y el CP
+se completa a 5 dígitos. \textbf{HashTable.} Encadenamiento separado: un nodo por
+clave que guarda la lista de sus valores (un CP con varias colonias), hash
+polinomial ($h \leftarrow 31h + c$ módulo $2^{31}-1$) y rehash al duplicar cuando
+la carga pasa de 0.75. Con los 31{,}860 CP la carga es 0.49 y las cadenas miden
+1.46 en promedio y 6 como máximo. \textbf{Trie.} Cada nodo guarda su primer hijo
+y su siguiente hermano, con los hermanos en orden alfabético: autocompletar sale
+ordenado sin ordenar y el nodo no reserva un arreglo por letra. Se recorre con
+una pila explícita y se corta al juntar $k$ resultados. \textbf{normalize()}
+pasa a minúsculas, quita acentos y espacios de más antes de insertar y de
+consultar, así que ``Mérida'' y ``merida'' son la misma ruta.
 
 \subsection{Orden, rangos y ranking (Felipe)}
 \textbf{MinHeap y Top-K.} Arreglo con padre $(i-1)/2$ e hijos $2i+1$, $2i+2$
@@ -106,9 +119,10 @@ grafo. Las filas marcadas con $^\dagger$ las confirma su dueño.
 \toprule
 Estructura & Operación & Tiempo & Memoria \\
 \midrule
-DynamicArray$^\dagger$ & append / get$(i)$ & $O(1)$ amortizado / $O(1)$ & $O(n)$ \\
-HashTable$^\dagger$ & put / get por CP & $O(1)$ promedio, $O(n)$ peor caso & $O(n)$ \\
-Trie$^\dagger$ & insert / autocomplete & $O(m)$ / $O(m + \text{nodos recorridos})$ & $O(\sum m)$ \\
+DynamicArray & append / get$(i)$ & $O(1)$ amortizado / $O(1)$ & $O(n)$ \\
+HashTable & put / get por CP & $O(1)$ promedio, $O(n)$ peor caso & $O(n)$ \\
+Trie & insert / autocomplete & $O(m\sigma)$ ($\sigma$ hermanos por nivel) / $O(m + \text{nodos recorridos})$ & $O(\sum m)$ \\
+Fuzzy (trie podado) & búsqueda a tolerancia $d$ & $O(\text{nodos visitados}\cdot m_q)$; peor caso todo el trie & $O(\text{profundidad}\cdot m_q)$ \\
 BST & insert / range\_query & $O(h)$ / $O(h+k)$; $h = u$ con CP ordenados & $O(n)$ \\
 AVL & insert / range\_query & $O(\log u)$ / $O(\log u + k)$ & $O(n)$ \\
 MinHeap & push / pop / heapify & $O(\log n)$ / $O(\log n)$ / $O(n)$ & $O(n)$ \\
@@ -197,9 +211,16 @@ para en cuanto un nodo no rota ni cambia de altura. Con los CP ordenados hay
 Altura 15, dentro de la cota $1.44\log_2(u+2) \approx 21.5$; 10.5\,MB.
 
 \subsection{Fuzzy search (Román)}
-\porescribir{Román}{Levenshtein podado con el trie: una fila de la matriz por
-nodo y corte cuando el mínimo supera la tolerancia. Medición contra comparar con
-todos los nombres. Ejemplo: ``Garcis'' $\to$ ``Garcia''.}
+La distancia de Levenshtein se llena por programación dinámica, fila por fila.
+Al bajar por el trie se lleva \emph{una fila por nodo} (la del hijo sale solo de
+la del padre, y todos los nombres que cuelgan de él la comparten) y se corta la
+rama cuando el mínimo de la fila supera la tolerancia, porque ninguna palabra
+debajo puede quedar dentro. Ejemplo: ``Garcis'' encuentra ``García'' a distancia 1.
+Contra comparar la consulta con los 159{,}527 nombres, con 20 errores de dedo
+tomados de nombres reales: tolerancia 1, 4.9\,ms contra 7.5\,s (unas 1{,}500
+veces) visitando el 0.16\,\% de los 689{,}725 nodos; tolerancia 2, 23\,ms contra
+7.3\,s (unas 310 veces) con el 0.9\,\%. El lineal arriba de 10{,}000 registros es
+una corrida de 2 consultas (cada una tarda $\sim$8\,s); entre corridas hay $\pm$30\,\%.
 
 \subsection{Caché LRU (Gabriel, si se implementa)}
 \porescribir{Gabriel}{HashTable + lista doblemente enlazada delante del Engine;
@@ -236,14 +257,49 @@ líneas.}
   \item \textbf{El Top-K necesita los conteos ya hechos}: si los datos cambian,
         hay que recontar. Siguiente versión: mantener el conteo al insertar.
 \end{itemize}
-\porescribir{Román y Gabriel}{Uno o dos límites de su pilar y qué mejorarían.}
+\begin{itemize}[leftmargin=1.2em,itemsep=2pt]
+  \item \textbf{El trie gasta memoria}: 689{,}725 nodos y 52\,MB de pico para
+        85{,}701 nombres distintos, contra 7\,MB de la hash table. Siguiente
+        versión: comprimir los caminos de un solo hijo (trie radix).
+  \item \textbf{El fuzzy no cuenta transposiciones}: ``Mréida'' está a
+        distancia 2 de ``Mérida''. Siguiente versión: Damerau--Levenshtein.
+\end{itemize}
+% Pendiente de Gabriel: su límite va en un \item más, arriba.
 
 % ====================================================================
 \appendix
 \section*{Apéndice: registro de uso de IA}
 % ====================================================================
-\porescribir{Román (coordina el AI log)}{Pasar aquí la tabla de
-\texttt{AI\_LOG.md} al final del proyecto. Este apéndice no cuenta en las 6
-páginas.}
+\begingroup\scriptsize\sffamily\setlength{\tabcolsep}{3pt}
+\begin{longtable}{@{}p{1.55cm} p{1.1cm} p{2.4cm} p{5.2cm} p{5cm}@{}}
+\toprule
+\textbf{Fecha} & \textbf{Quién} & \textbf{Herramienta} & \textbf{Para qué} & \textbf{Qué se revisó o cambió a mano} \\
+\midrule\endhead
+2026-11-29 & Felipe & Claude (Claude Code) & Escribir \texttt{core/heap.py}, \texttt{bst.py}, \texttt{avl.py}, \texttt{sorts.py}, \texttt{top\_\allowbreak{}k.py} y sus pruebas & Pendiente: comparar con las Activities 12 y 25 \\
+2026-11-29 & Felipe & Claude (Claude Code) & Escribir \texttt{benchmark/felipe\_\allowbreak{}bench.py}, \texttt{felipe\_\allowbreak{}charts.py}, \texttt{data\_\allowbreak{}source.py} y \texttt{tests/test\_\allowbreak{}felipe\_\allowbreak{}bench.py} & Pendiente: correrlo con el archivo real \\
+2026-11-29 & Gabriel & Claude (claude.ai y Claude Code, Opus 5.5) & Escribir \texttt{benchmark/explore\_\allowbreak{}edges.py}, que cuenta oficinas y prefijos compartidos y la conectividad que dejan, para decidir qué es una arista & Números verificados con un segundo método (csv + BFS en lugar de \texttt{load\_\allowbreak{}records} + unión-búsqueda) y vueltos a correr en Claude Code: coinciden. La decisión del criterio la tomó Gabriel \\
+2026-11-29 & Gabriel & Cursor (Grok), agente en la nube & \texttt{core/graph.py}, \texttt{history.py}, \texttt{lru.py}, \texttt{benchmark/bench.py}, \texttt{charts.py}, \texttt{demo.py} y sus pruebas, a partir del plan de \texttt{docs/plan/gabriel.md} y de las firmas ya subidas (HashTable, DynamicArray, MinHeap) & Gabriel tiene que poder explicar el grafo, el Dijkstra y el punto de equilibrio sin la herramienta. La decisión de arista (oficina, no prefijo) salió de contar el archivo: 559 oficinas compartidas. \texttt{HashTable.delete} se añadió porque el LRU no puede desalojar si la tabla solo agrega. \textbf{Corrección (30 nov):} el criterio de solo oficina se descartó (oficina o prefijo, ver \texttt{explore\_\allowbreak{}edges.py}); de este trabajo quedaron \texttt{history.py} y sus pruebas, y \texttt{charts.py} y \texttt{demo.py} adaptados; \texttt{graph.py}, \texttt{bench.py} y sus pruebas se reemplazaron; \texttt{lru.py} salió de la rama y \texttt{HashTable.delete} se retiró: se le pidió a Román. De esa corrida también salieron los borradores de \texttt{docs/pitch/}, \texttt{docs/report/gabriel.md} y la sección del README, con cifras recalculadas \\
+2026-11-30 & Gabriel & Claude (Claude Code, Opus 5.5) & Escribir \texttt{benchmark/bench.py}, \texttt{core/graph.py} y sus pruebas & Valores del grafo comparados con \texttt{explore\_\allowbreak{}edges.py} y su verificación; cifras de la corrida completa \\
+2026-11-30 & Gabriel & Claude (Claude Code, Opus 5.5) & Unir la rama de Cursor con la de Claude Code: resolver conflictos, adaptar \texttt{charts.py} y \texttt{demo.py} al grafo y a \texttt{bench.csv}, y recalcular las cifras de \texttt{README.md}, \texttt{docs/pitch/} y \texttt{docs/report/gabriel.md} & Pendiente: Gabriel \\
+2026-11-30 & Gabriel & Claude (claude.ai, Opus 5.5) & Diseñar el reparto entre Claude Code y Cursor (\texttt{docs/plan/gabriel-tablero.md}), escribir la guardia \texttt{tests/test\_\allowbreak{}core\_\allowbreak{}rules.py} y decidir cómo combinar las ramas & Pendiente: Gabriel \\
+2026-11-30 & Gabriel & Cursor (Grok 4.7), en el IDE & Revisión cruzada (CU-1) de \texttt{core/graph.py} y \texttt{benchmark/bench.py} sobre fc55254, sin editar código: cinco hallazgos con archivo:línea; Claude Code los verificó contra el código (tres válidos, dos inválidos). Una revisión anterior, sobre 0a54f23, se descartó completa & Pendiente: Gabriel \\
+2026-11-30 & Gabriel & Claude (Claude Code, Opus 5.5) & Corregir con sus pruebas \texttt{bfs\_\allowbreak{}hops} con \texttt{n} no entero y los tres hallazgos válidos de CU-1: \texttt{print\_\allowbreak{}summary} sin \texttt{speedup}, \texttt{make\_\allowbreak{}prefixes} sin colonias de 3 caracteres (ciclo infinito) y \texttt{name\_\allowbreak{}of} con índice inválido & Pendiente: Gabriel \\
+2026-11-30 & Gabriel & Claude (Claude Code, Opus 5.5) & \texttt{/code-review} de \texttt{core/history.py} (CC-4): un hallazgo importante (\texttt{process\_\allowbreak{}all} perdía el lote si una consulta lanzaba) y cinco menores; después, revisión del diff de las correcciones de Cursor & Pendiente: Gabriel \\
+2026-11-30 & Gabriel & Cursor (IDE; modelo: pendiente) & Corregir en \texttt{core/history.py} los hallazgos 1, 3, 5 y 6 de CC-4 (f4ca03f), con una prueba del lote con una consulta que falla & Pendiente: Gabriel \\
+2026-11-30 & Gabriel & Cursor (modelo por confirmar), en el IDE & Revisar los PR \#5 (\texttt{HashTable.delete}) y \#7 de Román antes de unirlos. El comentario del \#7 lo redactó Claude (claude.ai) y lo publicó Cursor con la cuenta de Gabriel & Pendiente: Gabriel \\
+2026-11-30 & Gabriel & Cursor (modelo por confirmar), en el IDE & Revisar el PR \#3 de Felipe (CU-2), sin comparar cifras. El texto de la aprobación lo redactó Claude (claude.ai) y lo publicó Cursor con la cuenta de Gabriel & Pendiente: Gabriel \\
+2026-11-30 & Gabriel & Cursor (modelo por confirmar), en el IDE; Claude (Claude Code, Opus 5.5) & LRU (CU-5): Cursor adaptó a \texttt{HashTable.delete} la versión de su agente en la nube (0a54f23) y escribió \texttt{benchmark/lru\_\allowbreak{}bench.py} y sus pruebas (53821ca); Claude Code había recuperado antes esa versión sin commit, y quedó reemplazada. Después, Cursor corrigió los seis hallazgos de la revisión de Claude Code (a898c83: capacidad con \texttt{ValueError}, \texttt{\_\allowbreak{}size} en \texttt{\_\allowbreak{}evict}, arranque en frío declarado, sin \texttt{repeats}, capacidades que no desalojan omitidas, \texttt{popular\_\allowbreak{}cps}), con pruebas & Pendiente: Gabriel \\
+2026-11-30 & Gabriel & Claude (Claude Code, Opus 5.5) & PR \#8: merge de main en \texttt{gabriel} y apertura del PR con los dos commits que quedaron fuera del \#4 & Pendiente: Gabriel \\
+2026-11-30 & Gabriel & Claude (claude.ai, Opus 5.5) & Triage de los PR abiertos y redacción de los comentarios a Román y Felipe & Pendiente: Gabriel \\
+2026-11-30 & Gabriel & Cursor (modelo por confirmar), en el IDE & Gráficas (CU-4, ef6ca6d): pendiente log-log medida (\texttt{slope}) contra la teórica en la leyenda de \texttt{benchmark/charts.py}, series leídas de \texttt{bench.csv}, y \texttt{tests/test\_\allowbreak{}charts.py}. Claude Code lo revisó con \texttt{/code-review} & Pendiente: Gabriel \\
+2026-11-30 & Gabriel & Claude (Claude Code, Opus 5.5) & Conectar \texttt{lru\_\allowbreak{}bench.run} a \texttt{benchmark/bench.py} (filas \texttt{hit\_\allowbreak{}rate} en \texttt{bench.csv}, opción \texttt{--no-lru}) con su prueba en \texttt{tests/test\_\allowbreak{}bench.py}; verificar a898c83 y medir cuánto cambiaron las tasas & Pendiente: Gabriel \\
+2026-12-01 & Gabriel & Claude (Claude Code, Opus 5.5) & Integrar el benchmark de Román (\#7) en \texttt{benchmark/bench.py}: llamar a \texttt{roman\_\allowbreak{}bench.run}, quitar los casos propios de hash y trie, punto de equilibrio por estructura con la construcción que le toca y notas del método; prueba de ida y vuelta del CSV en \texttt{tests/test\_\allowbreak{}bench.py} & Pendiente: Gabriel \\
+2026-11-30 & Román & Claude (claude.ai) & Base inicial de \texttt{DynamicArray}, \texttt{HashTable}, \texttt{text} y \texttt{Record} (archivo \texttt{roman\_\allowbreak{}base.zip}) & Pendiente: Román. Claude Code la comparó con las pruebas del zip: dos diferencias de diseño (\texttt{FileNotFoundError} y el método de capacidad), se conservó la versión de \texttt{core/} \\
+2026-11-30 & Román & Claude (Claude Code, Sonnet 5.5) & \texttt{core/dynamic\_\allowbreak{}array.py}, \texttt{record.py}, \texttt{text.py}, \texttt{hash\_\allowbreak{}table.py} y \texttt{core/trie.py} con sus pruebas; revisión de los PR de Felipe (\#1, \#2) & Pendiente: Román \\
+2026-11-30 & Román & Claude (Claude Code, Sonnet 5.5) & \texttt{HashTable.delete} (para el LRU de Gabriel) y \texttt{core/fuzzy.py} (Levenshtein podado con el trie) con sus pruebas; correcciones tras la revisión de Felipe (argumentos no enteros) & Pendiente: Román \\
+2026-11-30 & Román & Claude (Claude Code, Sonnet 5.5) & \texttt{benchmark/roman\_\allowbreak{}bench.py}, \texttt{roman\_\allowbreak{}charts.py} y \texttt{tests/test\_\allowbreak{}roman\_\allowbreak{}bench.py}; ajustes tras la revisión de Gabriel (mismos prefijos, sin \texttt{build/avl}) y arreglo del ciclo sin fin con datos sucios (\#13) & Pendiente: Román \\
+2026-11-30 & Román & Claude (Claude Code, Sonnet 5.5) & \texttt{engine.py} (fachada con hash, AVL, trie, fuzzy, Top-K, grafo e índices extra) y \texttt{tests/test\_\allowbreak{}engine.py}; ajuste de \texttt{execute} tras la revisión de Felipe & Pendiente: Román \\
+2026-12-02 & Román & Claude (Claude Code, Sonnet 5.5) & Redactar sus recuadros del reporte (\texttt{report/reporte.tex}) con cifras de \texttt{benchmark/results/roman.csv} y pasar esta tabla al apéndice & Pendiente: Román \\
+\bottomrule\end{longtable}\endgroup
 
 \end{document}
